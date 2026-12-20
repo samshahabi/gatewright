@@ -18,3 +18,5 @@ DerivedData/
 .DS_Store
 # Secrets
 .env
+# Unity IL2CPP Debug Backup neben dem Build Ordner
+Builds_BackUpThisFolder_ButDontShipItWithYourGame/
