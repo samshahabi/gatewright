@@ -2,13 +2,13 @@
 bin/
 obj/
 # Unity
-/Library/
-/Temp/
-/Obj/
-/Logs/
-/UserSettings/
-/Build/
-/Builds/
+unity/Library/
+unity/Temp/
+unity/Obj/
+unity/Logs/
+unity/UserSettings/
+unity/Build/
+Builds/
 *.csproj.user
 .vs/
 # Xcode
