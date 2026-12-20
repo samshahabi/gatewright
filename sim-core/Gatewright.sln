@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{EA35A11D-9C71-4703-9970-B5C8D35D152E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Gatewright.Core", "src\Gatewright.Core\Gatewright.Core.csproj", "{7EF98817-9A2B-481F-BA99-B473CACA3169}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{8816F1A7-3CA5-4A07-8E29-85FF2F176C79}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Gatewright.Core.Tests", "tests\Gatewright.Core.Tests\Gatewright.Core.Tests.csproj", "{E0CF42AB-A14D-46AB-B287-05E37A9C1E1B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{7EF98817-9A2B-481F-BA99-B473CACA3169}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7EF98817-9A2B-481F-BA99-B473CACA3169}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7EF98817-9A2B-481F-BA99-B473CACA3169}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7EF98817-9A2B-481F-BA99-B473CACA3169}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E0CF42AB-A14D-46AB-B287-05E37A9C1E1B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E0CF42AB-A14D-46AB-B287-05E37A9C1E1B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E0CF42AB-A14D-46AB-B287-05E37A9C1E1B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E0CF42AB-A14D-46AB-B287-05E37A9C1E1B}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{7EF98817-9A2B-481F-BA99-B473CACA3169} = {EA35A11D-9C71-4703-9970-B5C8D35D152E}
+		{E0CF42AB-A14D-46AB-B287-05E37A9C1E1B} = {8816F1A7-3CA5-4A07-8E29-85FF2F176C79}
+	EndGlobalSection
+EndGlobal

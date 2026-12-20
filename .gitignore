@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+# Unity
+/Library/
+/Temp/
+/Obj/
+/Logs/
+/UserSettings/
+/Build/
+/Builds/
+*.csproj.user
+.vs/
+# Xcode
+xcuserdata/
+DerivedData/
+# macOS
+.DS_Store
+# Secrets
+.env
