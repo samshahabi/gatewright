@@ -124,5 +124,23 @@ Test("Save/Load Roundtrip: identischer Zustand und identische Fortsetzung", () =
     True(g.Gold == l.Gold && g.Wave == l.Wave && g.Falls == l.Falls && g.Own.SequenceEqual(l.Own), "Fortsetzung weicht ab");
 });
 
+Test("Sweep: 27 Kombinationen, 18 mit allen 8 Zielen, Set B 9/9, Set C 9/9, Set A 0/9 (Python)", () =>
+{
+    var rows = Goals.Sweep();
+    True(rows.Count == 27, "Anzahl " + rows.Count);
+    True(rows.Count(r => r.N == 8) == 18, "Saetze mit 8/8: " + rows.Count(r => r.N == 8));
+    foreach (var s in new[] { 'A', 'B', 'C' })
+        True(rows.Count(r => r.Set == s && r.N == 8) == (s == 'A' ? 0 : 9), "Set " + s);
+    foreach (var r in rows.Where(r => r.Set == 'A')) True(r.N == 7 && !r.R["M"], "Set A: nur Ziel M faellt durch");
+    var b = rows.First(r => r.Set == 'B' && r.OfflineEff == 0.4 && r.S == 1.0);
+    Near(80, b.Run1Min, 1, "B Run1"); Near(1.5, b.Run1Day, 0.05, "B Run1 Tag"); Near(3.5, b.Run2Day, 0.05, "B Run2 Tag"); Near(12.5, b.Run6Day, 0.05, "B Run6 Tag");
+    var c = rows.First(r => r.Set == 'C' && r.OfflineEff == 0.4 && r.S == 1.0); Near(84, c.Run1Min, 1, "C Run1");
+});
+Test("Seed Robustheit Set B: 20 von 20 Seeds mit 8/8 (Python)", () =>
+{
+    int ok = Goals.SeedRobustness(new GatewrightParams(), EraParams.B, 20);
+    True(ok == 20, "Seeds 8/8: " + ok);
+});
+
 Console.WriteLine($"\nBestanden {pass}, fehlgeschlagen {fail}");
 return fail == 0 ? 0 : 1;
