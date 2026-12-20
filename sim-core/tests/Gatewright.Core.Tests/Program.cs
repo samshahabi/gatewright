@@ -142,5 +142,131 @@ Test("Seed Robustheit Set B: 20 von 20 Seeds mit 8/8 (Python)", () =>
     True(ok == 20, "Seeds 8/8: " + ok);
 });
 
+// ---- Player mode ----
+GameState Pm(double gold = 0) { var g = new GameState(new GatewrightParams(), EraParams.B); g.PlayerMode = true; g.Gold = gold; return g; }
+Test("PlayerMode: Betrieb kaufen klappt und zieht Gold ab", () =>
+{
+    var g = Pm(1000); double c = g.CostBusiness(0); int o = g.Own[0];
+    True(g.TryBuyBusiness(0), "Kauf"); True(g.Own[0] == o + 1, "Stufe"); Near(1000 - c, g.Gold, 1e-9, "Gold");
+    True(g.CostBusiness(0) > c, "Kosten steigen");
+});
+Test("PlayerMode: Kauf ohne Gold aendert nichts", () =>
+{
+    var g = Pm(0.5); string before = SaveData.Save(g);
+    True(!g.TryBuyBusiness(0), "Betrieb"); True(!g.TryBuyManager(0), "Manager");
+    foreach (DefenseKind k in Enum.GetValues(typeof(DefenseKind))) True(!g.TryBuyDefense(k), "Defense " + k);
+    True(SaveData.Save(g) == before, "Zustand geaendert");
+});
+Test("PlayerMode: Verteidigung kaufen erhoeht Stufe, Kosten und Mauer HP", () =>
+{
+    var g = Pm(1e6); double hp = g.WallHpNow(), c = g.CostDefense(DefenseKind.Wall);
+    True(g.TryBuyDefense(DefenseKind.Wall) && g.Lw == 1, "Mauer"); Near(1e6 - c, g.Gold, 1e-6, "Gold"); True(g.WallHpNow() > hp, "HP");
+    True(g.TryBuyDefense(DefenseKind.Turret) && g.Lt == 1, "Turm"); True(g.TryBuyDefense(DefenseKind.Guard) && g.Lg == 1, "Garde");
+});
+Test("PlayerMode: Manager Regeln (nur mit Betrieb, nur einmal, Gold noetig)", () =>
+{
+    var g = Pm(1e9);
+    True(!g.TryBuyManager(1), "ohne Betrieb"); True(g.Gold == 1e9, "Gold unveraendert");
+    True(g.TryBuyManager(0), "mit Betrieb"); True(g.Mgr[0], "Flag"); Near(1e9 - g.CostManager(0), g.Gold, 1e-6, "Gold");
+    double gold = g.Gold; True(!g.TryBuyManager(0), "doppelt"); True(g.Gold == gold, "Gold nach doppelt");
+    var h = Pm(10); True(!h.TryBuyManager(0), "zu wenig Gold");
+});
+Test("PlayerMode: Tick() kauft nichts", () =>
+{
+    var g = Pm(1e12); var own = (int[])g.Own.Clone(); double gold = g.Gold;
+    for (int i = 0; i < 600; i++) g.Tick();
+    True(g.Own.SequenceEqual(own), "Betriebe"); True(g.Mgr.All(m => !m), "Manager"); True(g.Lw == 0 && g.Lt == 0 && g.Lg == 0, "Verteidigung");
+    True(g.Gold >= gold, "Gold sinkt nicht ohne Mauerfall Strafe");
+});
+Test("PlayerMode: Offline kauft keine Betriebe und keine Manager, nur Verteidigung", () =>
+{
+    var g = Pm(0); g.Own = new[] { 30, 20, 10, 5, 2 }; g.Mgr = new[] { true, false, true, false, true }; g.Wave = 30; g.Gold = 1e9;
+    var own = (int[])g.Own.Clone(); var mgr = (bool[])g.Mgr.Clone();
+    g.Offline(4, false);
+    True(g.Own.SequenceEqual(own), "Betriebe"); True(g.Mgr.SequenceEqual(mgr), "Manager");
+    True(g.Lw + g.Lt + g.Lg > 0, "Verteidigung wird automatisch gekauft");
+    var b = new GameState(new GatewrightParams(), EraParams.B); b.Own = new[] { 30, 20, 10, 5, 2 }; b.Mgr = new[] { true, true, true, true, true }; b.Gold = 1e9; b.Wave = 30; b.Offline(4, false);
+    True(!b.Own.SequenceEqual(new[] { 30, 20, 10, 5, 2 }), "Bot Modus kauft weiter Betriebe");
+});
+Test("PlayerMode: ungueltige Indizes werfen nicht", () =>
+{
+    var g = Pm(1e9); string before = SaveData.Save(g);
+    foreach (int i in new[] { -1, 5, 99, int.MinValue, int.MaxValue }) { True(!g.TryBuyBusiness(i), "biz " + i); True(!g.TryBuyManager(i), "mgr " + i); }
+    True(!g.TryBuyDefense((DefenseKind)7) && !g.TryBuyDefense((DefenseKind)(-1)), "defense");
+    True(SaveData.Save(g) == before, "Zustand geaendert");
+});
+Test("PlayerMode: Anzeige API konsistent", () =>
+{
+    var g = Pm(0); g.Own = new[] { 10, 5, 0, 0, 0 };
+    Near(g.Income(), g.IncomePerSecond(), 0, "Income"); Near(g.WallHp(), g.WallHpNow(), 0, "WallHp");
+    Near(g.Danger(g.Wave, g.Row, 1.0), g.DangerNextWave(), 0, "Danger"); Near(g.Cb(2), g.CostBusiness(2), 0, "Cb");
+    Near(g.Cd(2), g.CostDefense(DefenseKind.Guard), 0, "Cd");
+});
+
+// ---- SaveData ----
+Test("Save: PlayerMode Roundtrip", () =>
+{
+    var g = Pm(123.5); g.Own[2] = 7; g.Mgr[2] = true; g.Lw = 3;
+    var l = SaveData.Load(SaveData.Save(g), new GatewrightParams(), EraParams.B);
+    True(l.PlayerMode && l.Gold == 123.5 && l.Own[2] == 7 && l.Mgr[2] && l.Lw == 3, "Werte");
+    var b = SaveData.Load(SaveData.Save(new GameState(new GatewrightParams(), EraParams.B)), new GatewrightParams(), EraParams.B);
+    True(!b.PlayerMode, "Bot Modus bleibt false");
+});
+Test("Save: fehlende Felder bekommen Standardwerte, unbekannte werden ignoriert", () =>
+{
+    var l = SaveData.Load("{\"Gold\":42,\"Extra\":[1,2],\"Own\":[3]}", new GatewrightParams(), EraParams.B);
+    True(l.Gold == 42 && l.Own[0] == 3 && l.Own[1] == 0 && l.BossDone == -1 && !l.PlayerMode && l.Mgr.Length == 5, "Defaults");
+    var e = SaveData.Load("{}", new GatewrightParams(), EraParams.B); True(e.Own[0] == 1 && e.BossDone == -1, "leeres Objekt");
+});
+Test("Save: kaputtes JSON wirft SaveFormatException mit Meldung", () =>
+{
+    foreach (var bad in new[] { "", "   ", "{", "{\"Gold\":}", "{\"Gold\":1,}", "[1,2]", "null", "{\"Gold\":\"abc\"}", "{\"Own\":5}", "{\"Own\":[true]}", "{\"Wave\":1e99}", "{\"Gold\":1} x", "{\"Gold\":12.3.4}", "{\"PlayerMode\":1}", "garbage" })
+    {
+        try { SaveData.Load(bad, new GatewrightParams(), EraParams.B); throw new Exception("keine Exception fuer: " + bad); }
+        catch (SaveFormatException ex) { True(!string.IsNullOrWhiteSpace(ex.Message), "Meldung leer"); }
+    }
+    try { SaveData.Load(null!, new GatewrightParams(), EraParams.B); throw new Exception("null"); } catch (SaveFormatException) { }
+});
+Test("Save: sehr grosse und sehr kleine double Werte sind verlustfrei", () =>
+{
+    var g = Pm(1.7976931348623157e308); g.EarnA = 4.9e-324; g.EarnO = 1e-300; g.Meta = 1.23456789012345678e250; g.T = 0.1 + 0.2; g.Wt = -0.0;
+    var json = SaveData.Save(g); var l = SaveData.Load(json, new GatewrightParams(), EraParams.B);
+    True(l.Gold == g.Gold && l.EarnA == g.EarnA && l.EarnO == g.EarnO && l.Meta == g.Meta && l.T == g.T, "Werte");
+    True(SaveData.Save(l) == json, "JSON stabil");
+});
+Test("Save: Kultur unabhaengig (deutsche Kultur aendert nichts)", () =>
+{
+    var old = System.Globalization.CultureInfo.CurrentCulture;
+    try
+    {
+        System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
+        var g = Pm(1234.5678); var json = SaveData.Save(g);
+        True(json.Contains("1234.5678"), "Punkt als Dezimaltrenner"); True(SaveData.Load(json, new GatewrightParams(), EraParams.B).Gold == 1234.5678, "Laden");
+    }
+    finally { System.Globalization.CultureInfo.CurrentCulture = old; }
+});
+Test("Save: nicht endliche Werte werden begrenzt statt ungueltiges JSON zu schreiben", () =>
+{
+    var g = Pm(double.PositiveInfinity); g.EarnA = double.NaN; var l = SaveData.Load(SaveData.Save(g), new GatewrightParams(), EraParams.B);
+    True(l.Gold == double.MaxValue && l.EarnA == 0, "Begrenzung");
+});
+
+// ---- Kern Hygiene ----
+Test("Kern Quelltext: kein UnityEngine, System.Text.Json oder DateTime.Now", () =>
+{
+    string? dir = AppContext.BaseDirectory; string? core = null;
+    while (dir != null && core == null) { var c = Path.Combine(dir, "sim-core", "src", "Gatewright.Core"); if (Directory.Exists(c)) core = c; dir = Path.GetDirectoryName(dir); }
+    True(core != null, "Kernordner nicht gefunden");
+    var files = Directory.GetFiles(core!, "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar) && !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)).ToArray();
+    True(files.Length >= 6, "zu wenige Dateien gefunden: " + files.Length);
+    foreach (var f in files)
+    {
+        var t = File.ReadAllText(f);
+        foreach (var bad in new[] { "UnityEngine", "System.Text.Json", "DateTime.Now" }) True(!t.Contains(bad), Path.GetFileName(f) + " enthaelt " + bad);
+    }
+});
+
+Gatewright.Core.Tests.PersistenceTests.Run(Test, True);
+
 Console.WriteLine($"\nBestanden {pass}, fehlgeschlagen {fail}");
 return fail == 0 ? 0 : 1;

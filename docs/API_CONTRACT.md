@@ -1,0 +1,59 @@
+# API Vertrag für den Prototyp (drei Agenten parallel)
+
+Gilt für diese Runde. Wer eine Zeile ändern will, meldet es im Bericht und ändert sie nicht still.
+
+## Eigentum an Dateien
+- **Agent A (Kern)**: alles unter `sim-core/` außer den Dateien von C; neu `sim-core/src/Gatewright.Core/package.json`, `Gatewright.Sim.asmdef`, Änderungen an `GameState.cs`, `SaveData.cs`, `Program.cs` der Tests, `unity/Packages/manifest.json` (nur eine Zeile).
+- **Agent B (Oberfläche)**: nur neue Dateien unter `unity/Assets/Gatewright/Game/` (inklusive `Gatewright.Game.asmdef`).
+- **Agent C (Speichern)**: nur neue Dateien unter `sim-core/src/Gatewright.Core/Persistence/` und `sim-core/tests/Gatewright.Core.Tests/Persistence/`.
+- Keine Szenen, keine Prefabs, keine `.meta` Dateien anlegen. Unity erzeugt `.meta` beim Öffnen.
+
+## Namespaces und Assembly
+- Kern: Namespace `Gatewright.Core`, Assembly `Gatewright.Sim` (asmdef, `noEngineReferences: true`, `autoReferenced: true`), eingebunden als lokales Paket `com.gatewright.sim` mit Pfad `file:../../sim-core/src/Gatewright.Core` in `unity/Packages/manifest.json`.
+- Speichern: Namespace `Gatewright.Core.Persistence`, liegt in derselben Assembly (Ordner unter Gatewright.Core).
+- Oberfläche: Namespace `Gatewright.Game`, Assembly `Gatewright.Game` (referenziert `Gatewright.Sim`, `Unity.TextMeshPro` wird NICHT benutzt, nur `UnityEngine.UI` aus com.unity.ugui 2.7.0 und die eingebaute Standard Schrift).
+
+## Vom Kern gelieferte API (Agent A), `GameState` in `Gatewright.Core`
+Bestehend und unverändert im Verhalten (Bot Modus, Standard): `Tick()`, `Offline(double hours, bool ad)`, `CanPrestige()`, `Pending()`, `Gain(double days)`, `EndRun(double days)`, `Income(bool mo=false)`, `Strength`, `Danger`, Felder `Gold, EarnA, EarnO, Own[5], Mgr[5], Lw, Lt, Lg, Wave, Wt, FallT, Falls, Attempts, Row, Retreats, BossDone, Meta, NPrest, T`, `P` (GatewrightParams), `E` (EraParams), `TargetEra()`, `LMinOf(int)`, `BizOk()`.
+
+Neu:
+```csharp
+public bool PlayerMode;                      // false = Bot Modus (alle bestehenden Tests), true = Spieler kauft selbst
+public double CostBusiness(int i);           // = Cb(i)
+public double CostManager(int i);            // = Biz[i].mgr
+public double CostDefense(DefenseKind k);    // = Cd((int)k)
+public bool TryBuyBusiness(int i);           // false wenn Gold fehlt oder i ungültig
+public bool TryBuyManager(int i);            // false wenn schon gekauft, Betrieb Own[i]==0 oder Gold fehlt
+public bool TryBuyDefense(DefenseKind k);
+public double WallHpNow();                   // = WallHp()
+public double DangerNextWave();              // Danger(Wave, Row, 1.0) ohne Varianz, nur Anzeige (0..1+)
+public double IncomePerSecond();             // = Income() (aktiv, mit Mauerfall Malus)
+public enum DefenseKind { Wall = 0, Turret = 1, Guard = 2 }   // Anzeige: Mauer, Türme, Garde
+```
+Regeln `PlayerMode == true`: `Tick()` ruft `Spend()` NICHT auf. `Offline()` kauft nur Verteidigung automatisch (kein Betriebskauf, keine Manager), damit die Mauer offline nicht fällt. Alles andere gleich. `Spend()` bleibt im Bot Modus unverändert.
+
+`SaveData` (Agent A, Signaturen bleiben): `string SaveData.Save(GameState g)`, `GameState SaveData.Load(string json, GatewrightParams p, EraParams e)`. Kein `System.Text.Json` mehr (handgeschriebener Leser und Schreiber), gleiches Roundtrip Verhalten, das Feld `PlayerMode` wird mitgespeichert.
+
+## Vom Speichern gelieferte API (Agent C), Namespace `Gatewright.Core.Persistence`
+```csharp
+public sealed class OfflineReport {
+  public double HoursReal;        // echte Abwesenheit, nach Korrektur negativer Zeit auf 0
+  public double HoursCredited;    // nach Cap (P.OffCapH, mit Ad P.AdCapH), vor der Wirksamkeit (OfflineEff)
+  public double GoldEarned;       // g.EarnO Differenz
+  public int WavesAdvanced;       // g.Wave Differenz (kann negativ nicht sein)
+  public bool Capped;             // true wenn die echte Zeit das Cap überschritt
+  public bool ClockWentBackwards; // Uhr zurückgestellt oder SavedAt in der Zukunft
+}
+public static class SaveService {
+  public static GameState LoadOrNew(string dir, GatewrightParams p, EraParams e, DateTime utcNow, bool adBoost, out OfflineReport report); // report == null bei neuem Spiel
+  public static bool Save(string dir, GameState g, DateTime utcNow);  // false bei Schreibfehler, wirft nicht   // atomar (Temp Datei, dann ersetzen), behält eine .bak Datei
+}
+```
+Dateiname `save.json` im Ordner `dir`, Umschlag mit `Version`, `SavedAtUtcMs`, `State` (der JSON String von `SaveData.Save`). Bei defekter Hauptdatei wird `.bak` versucht, dann neues Spiel. `LoadOrNew` setzt `PlayerMode = true` für ein neues Spiel.
+
+## Von der Oberfläche erwartete Nutzung (Agent B)
+- Startet automatisch per `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]`, baut die gesamte Oberfläche per Code (uGUI Canvas, Hochformat, Safe Area), braucht keine Szenenänderung.
+- Spielschleife: sammelt `Time.unscaledDeltaTime`, ruft `GameState.Tick()` je volle Sekunde. Debug Zeitfaktor (x1, x10, x60) über einen kleinen Knopf, nur in Development Builds und im Editor sichtbar.
+- Beim Start `SaveService.LoadOrNew(Application.persistentDataPath, ...)`, speichert alle 20 s, bei `OnApplicationPause(true)`, `OnApplicationFocus(false)` und `OnApplicationQuit`.
+- Zeigt: Gold und Einkommen je Sekunde, fünf Betriebe (Stufe, Kosten, Kaufen, Manager kaufen), Verteidigung (Mauer, Türme, Garde mit Stufe, Kosten, Kaufen), Welle mit Fortschrittsbalken und Gefahr der nächsten Welle, Ära, Mauerfall Meldung (kurz einblenden, wenn `Falls` steigt), Willkommen zurück Fenster nach Offline mit `OfflineReport`, Prestige Bereich (Siegel, Gewinn bei Reset, Knopf nur wenn `CanPrestige()`), kleines Hilfe Etikett.
+- Texte Deutsch, knapp, keine Gedankenstriche. Zahlen kurz formatieren (1,2K, 3,4M, 5,6B und so weiter bis Dezillion Stil Abkürzungen, mit Kultur unabhängiger Formatierung).

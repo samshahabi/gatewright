@@ -1,45 +1,51 @@
-namespace Gatewright.Core;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
-public sealed record RunRecord(double ActMin, double Day, int Era, int Falls, int Attempts, double Stall, int MaxRow, int Retreats, int Extras, int Gain, double OffShare);
-
-public static class Simulation
+namespace Gatewright.Core
 {
-    static RunRecord Rec(GameState g, double act, double day, int gn) =>
-        new(act, day, g.BossDone, g.Falls, g.Attempts, Math.Max(g.MaxStall, g.CurStall) / 60, g.MaxRow, g.Retreats, gn - g.Pending(), gn, g.EarnO / Math.Max(1, g.EarnA + g.EarnO));
+    public sealed record RunRecord(double ActMin, double Day, int Era, int Falls, int Attempts, double Stall, int MaxRow, int Retreats, int Extras, int Gain, double OffShare);
 
-    public static List<RunRecord> Active(GatewrightParams p, EraParams e, int nruns = 6, double maxH = 40)
+    public static class Simulation
     {
-        var g = new GameState(p, e); var o = new List<RunRecord>();
-        while (o.Count < nruns && g.T < maxH * 3600)
-        {
-            g.Tick();
-            if ((int)g.T % 5 == 0 && g.CanPrestige())
-            {
-                double days = g.T / 3600 / p.ActiveHoursPerDay; int gn = g.Gain(days);
-                var r = Rec(g, g.T / 60, 0, gn); g.EndRun(days); o.Add(r);
-            }
-        }
-        return o;
-    }
+        static RunRecord Rec(GameState g, double act, double day, int gn) =>
+            new(act, day, g.BossDone, g.Falls, g.Attempts, Math.Max(g.MaxStall, g.CurStall) / 60, g.MaxRow, g.Retreats, gn - g.Pending(), gn, g.EarnO / Math.Max(1, g.EarnA + g.EarnO));
 
-    public static List<RunRecord> Casual(GatewrightParams p, EraParams e, int nruns = 6, int maxDays = 60)
-    {
-        var g = new GameState(p, e); var o = new List<RunRecord>(); int day = 0, ad = 0; double act = 0, startDay = 0;
-        while (o.Count < nruns && day < maxDays)
+        public static List<RunRecord> Active(GatewrightParams p, EraParams e, int nruns = 6, double maxH = 40)
         {
-            for (int s = 0; s < 2; s++)
+            var g = new GameState(p, e); var o = new List<RunRecord>();
+            while (o.Count < nruns && g.T < maxH * 3600)
             {
-                if (day > 0 || s > 0) { ad ^= 1; g.Offline(12.0, ad == 1); }
-                for (int k = 0; k < 300; k++) { g.Tick(); act += 1.0 / 60; if (g.CanPrestige()) break; }
-                if (g.CanPrestige())
+                g.Tick();
+                if ((int)g.T % 5 == 0 && g.CanPrestige())
                 {
-                    double real = day + s * 0.5 + 5.0 / 1440, days = real - startDay; int gn = g.Gain(days);
-                    var r = Rec(g, act, real, gn); g.EndRun(days); o.Add(r); act = 0; startDay = real;
-                    if (o.Count >= nruns) break;
+                    double days = g.T / 3600 / p.ActiveHoursPerDay; int gn = g.Gain(days);
+                    var r = Rec(g, g.T / 60, 0, gn); g.EndRun(days); o.Add(r);
                 }
             }
-            day++;
+            return o;
         }
-        return o;
+
+        public static List<RunRecord> Casual(GatewrightParams p, EraParams e, int nruns = 6, int maxDays = 60)
+        {
+            var g = new GameState(p, e); var o = new List<RunRecord>(); int day = 0, ad = 0; double act = 0, startDay = 0;
+            while (o.Count < nruns && day < maxDays)
+            {
+                for (int s = 0; s < 2; s++)
+                {
+                    if (day > 0 || s > 0) { ad ^= 1; g.Offline(12.0, ad == 1); }
+                    for (int k = 0; k < 300; k++) { g.Tick(); act += 1.0 / 60; if (g.CanPrestige()) break; }
+                    if (g.CanPrestige())
+                    {
+                        double real = day + s * 0.5 + 5.0 / 1440, days = real - startDay; int gn = g.Gain(days);
+                        var r = Rec(g, act, real, gn); g.EndRun(days); o.Add(r); act = 0; startDay = real;
+                        if (o.Count >= nruns) break;
+                    }
+                }
+                day++;
+            }
+            return o;
+        }
     }
 }

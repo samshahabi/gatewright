@@ -1,0 +1,7 @@
+{
+  "name": "com.gatewright.sim",
+  "version": "0.1.0",
+  "displayName": "Gatewright Simulation",
+  "description": "Gatewright simulation core (pure C#, no engine references).",
+  "unity": "6000.0"
+}

@@ -1,0 +1,35 @@
+namespace Gatewright.Game
+{
+    /// <summary>Alle Anzeigetexte an einer Stelle (Deutsch, keine Gedankenstriche).</summary>
+    public static class GameTexts
+    {
+        public static readonly string[] BusinessNames = { "Bauernhof", "Steinbruch", "Schmiede", "Markthalle", "Burgfried" };
+        public static readonly string[] DefenseNames = { "Mauer", "Türme", "Garde" };
+
+        public static string Help(int waveSeconds, double goldKeptPercent)
+        {
+            return "Betriebe erzeugen Gold, jede Stufe erhöht das Einkommen. "
+                + "Ein Manager lässt einen Betrieb auch offline weiterarbeiten. "
+                + "Die Verteidigung schützt die Mauer: Die Mauer hält mehr aus, Türme machen Schaden, die Garde senkt den Schaden an der Mauer. "
+                + "Alle " + NumberFormat.Whole(waveSeconds) + " Sekunden greift eine Welle an, die Gefahr zeigt, wie knapp es wird. "
+                + "Fällt die Mauer, sinkt dein Einkommen kurz, aber du verlierst nie mehr als " + NumberFormat.Whole(goldKeptPercent) + " Prozent deines Goldes. "
+                + "Der Ära Reset setzt den Lauf zurück und gibt Siegel, die dein Einkommen dauerhaft erhöhen.";
+        }
+
+        public static string WallFallBanner(double goldLossCapPercent)
+        {
+            return "Die Mauer ist gefallen\nDu verlierst nie mehr als " + NumberFormat.Whole(goldLossCapPercent) + "% deines Goldes.";
+        }
+
+        public static string PrestigeConfirmBody(int expectedGain)
+        {
+            return "Gold, Betriebe, Verteidigung und Wellen starten neu.\n"
+                + "Du erhältst etwa " + NumberFormat.Format(expectedGain) + " Siegel. Siegel bleiben dauerhaft erhalten.";
+        }
+
+        public static string PrestigeDoneBanner(int gain)
+        {
+            return "Ära Reset abgeschlossen\n+" + NumberFormat.Format(gain) + " Siegel";
+        }
+    }
+}

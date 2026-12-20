@@ -1,0 +1,9 @@
+<Project>
+  <!-- Keep build output outside the Unity package folder, so Unity never compiles generated .cs from obj. -->
+  <PropertyGroup>
+    <BaseOutputPath>$(MSBuildThisFileDirectory).build/bin/$(MSBuildProjectName)/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).build/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <!-- Alte bin und obj Ordner im Projektordner nie als Quellcode mitkompilieren. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

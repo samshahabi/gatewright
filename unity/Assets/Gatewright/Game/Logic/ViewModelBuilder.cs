@@ -1,0 +1,95 @@
+using System;
+using Gatewright.Core;
+
+namespace Gatewright.Game
+{
+    /// <summary>Alles, was die Oberflaeche in einem Frame anzeigt. Reine Daten, kein UnityEngine.</summary>
+    public sealed class HudModel
+    {
+        public string GoldText;
+        public string IncomeText;
+
+        public string WaveText;
+        public string EraText;
+        public string WaveTimeText;
+        public float WaveFill;
+        public bool IsBoss;
+
+        public double DangerValue;
+        public float DangerFill;
+        public DangerBand DangerBand;
+        public string DangerText;
+
+        public string WallText;
+        public string FallsText;
+        public int Falls;
+
+        public BusinessRowModel[] Businesses;
+        public DefenseRowModel[] Defense;
+        public PrestigeModel Prestige;
+    }
+
+    /// <summary>Baut das HudModel aus dem GameState. Liest nur, aendert nichts. Kein UnityEngine.</summary>
+    public static class ViewModelBuilder
+    {
+        /// <summary>
+        /// Tage seit Laufstart fuer Gain(days). Der Kern kennt keinen Kalender Zeitstempel des Laufstarts,
+        /// daher wird die Spielzeit T (Sekunden aktiv getickt, ohne Offline) durch 24h geteilt.
+        /// Das ist eine Untergrenze der echten Tage. Eine Stelle, damit sie leicht ersetzbar ist.
+        /// </summary>
+        public static double RunDays(GameState g)
+        {
+            if (g == null || double.IsNaN(g.T) || g.T <= 0) return 0;
+            return g.T / 86400.0;
+        }
+
+        public static HudModel Build(GameState g, double partialSeconds)
+        {
+            var m = new HudModel();
+            double part = double.IsNaN(partialSeconds) || partialSeconds < 0 ? 0 : (partialSeconds > 1 ? 1 : partialSeconds);
+            int waveInt = g.P.WaveInt;
+            int eraLen = g.P.EraLen;
+
+            m.GoldText = NumberFormat.Format(g.Gold);
+            m.IncomeText = "+" + NumberFormat.Format(g.IncomePerSecond()) + "/s";
+
+            double wt = g.Wt + part;
+            m.WaveText = "Welle " + NumberFormat.Whole(g.Wave + 1);
+            int eraNumber = (eraLen > 0 ? g.Wave / eraLen : 0) + 1;
+            m.IsBoss = g.Boss(g.Wave);
+            m.EraText = "Ära " + NumberFormat.Whole(eraNumber) + (m.IsBoss ? ", Boss" : "");
+            m.WaveFill = WaveLogic.Fraction(wt, waveInt);
+            m.WaveTimeText = "Nächste Welle in " + NumberFormat.Whole(WaveLogic.SecondsLeft(wt, waveInt)) + " s";
+
+            m.DangerValue = g.DangerNextWave();
+            m.DangerFill = DangerLogic.Fill(m.DangerValue);
+            m.DangerBand = DangerLogic.Band(m.DangerValue);
+            m.DangerText = "Gefahr der nächsten Welle " + NumberFormat.Percent(m.DangerValue)
+                + (m.DangerValue >= 1.0 ? " (Mauer fällt)" : "");
+
+            m.WallText = "Mauer HP " + NumberFormat.Format(g.WallHpNow());
+            m.Falls = g.Falls;
+            m.FallsText = "Mauerfälle " + NumberFormat.Whole(g.Falls);
+
+            m.Businesses = new BusinessRowModel[5];
+            for (int i = 0; i < 5; i++)
+            {
+                double perSec = g.Rate(i) * g.Gm();
+                m.Businesses[i] = BusinessRowModel.Create(i, GameTexts.BusinessNames[i], g.Own[i], g.CostBusiness(i), g.Gold,
+                    g.Mgr[i], g.CostManager(i), perSec);
+            }
+
+            m.Defense = new DefenseRowModel[3];
+            m.Defense[0] = DefenseRowModel.Create(0, GameTexts.DefenseNames[0], g.Lw, g.CostDefense(DefenseKind.Wall), g.Gold,
+                "Lebenspunkte " + NumberFormat.Format(g.WallHpNow()));
+            m.Defense[1] = DefenseRowModel.Create(1, GameTexts.DefenseNames[1], g.Lt, g.CostDefense(DefenseKind.Turret), g.Gold,
+                "Schaden " + NumberFormat.Format(g.Dps()) + "/s");
+            m.Defense[2] = DefenseRowModel.Create(2, GameTexts.DefenseNames[2], g.Lg, g.CostDefense(DefenseKind.Guard), g.Gold,
+                "Senkt den Schaden an der Mauer");
+
+            int gain = g.Gain(RunDays(g));
+            m.Prestige = PrestigeModel.Create(g.Meta, gain, g.CanPrestige(), g.BossDone >= g.TargetEra(), g.BizOk(), g.TargetEra() + 1);
+            return m;
+        }
+    }
+}

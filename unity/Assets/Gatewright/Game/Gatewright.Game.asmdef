@@ -1,0 +1,17 @@
+{
+    "name": "Gatewright.Game",
+    "rootNamespace": "Gatewright.Game",
+    "references": [
+        "Gatewright.Sim",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

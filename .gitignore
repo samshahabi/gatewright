@@ -20,3 +20,5 @@ DerivedData/
 .env
 # Unity IL2CPP Debug Backup neben dem Build Ordner
 Builds_BackUpThisFolder_ButDontShipItWithYourGame/
+# Build Ausgabe des Sim Kerns (per Directory.Build.props umgeleitet)
+.build/

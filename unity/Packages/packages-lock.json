@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.gatewright.sim": {
+      "version": "file:../../sim-core/src/Gatewright.Core",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.unity.2d.animation": {
       "version": "17.0.4",
       "depth": 0,
