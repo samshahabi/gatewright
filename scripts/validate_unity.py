@@ -2,11 +2,16 @@
 """Gate 3: Validierung des Unity Projekts ohne Unity zu starten.
 Prueft: (1) jede Datei und jeder Ordner in Assets hat eine .meta und umgekehrt,
 (2) doppelte GUIDs, (3) GUID Verweise in Szenen, Prefabs, Assets und Materialien, die nirgends definiert sind.
-Nutzung: scripts/validate_unity.py [Unity Projektordner]   (Standard: unity)
+Nutzung: scripts/validate_unity.py [Unity Projektordner] [--write-baseline]   (Standard: unity)
+Verweise auf Pakete, die Unity im Editor selbst mitbringt (z.B. URP Shader), stehen nicht im Projekt.
+Sie liegen in scripts/validate_baseline.txt und werden nicht als Fehler gemeldet. Neue unbekannte Verweise schon.
 Exit Code 1 bei Fehlern."""
 import os, re, sys
 
-proj = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', 'unity')
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+WRITE_BASE = '--write-baseline' in sys.argv
+BASE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'validate_baseline.txt')
+proj = args[0] if args else os.path.join(os.path.dirname(__file__), '..', 'unity')
 proj = os.path.abspath(proj)
 assets = os.path.join(proj, 'Assets')
 if not os.path.isdir(assets):
@@ -69,6 +74,17 @@ for f in files:
     for g in set(GUID_REF.findall(txt)):
         if g in BUILTIN or g == '0' * 32 or g in defined: continue
         missing.setdefault(g, []).append(os.path.relpath(f, proj))
+baseline = set()
+if os.path.isfile(BASE_FILE):
+    baseline = {l.split('#')[0].strip() for l in open(BASE_FILE) if l.split('#')[0].strip()}
+if WRITE_BASE:
+    with open(BASE_FILE, 'w') as fh:
+        fh.write('# GUIDs, die Unity aus dem Editor mitbringt und die im Projekt nicht definiert sind. Erzeugt mit --write-baseline.\n')
+        for g in sorted(missing): fh.write('%s  # %s\n' % (g, sorted(missing[g])[0]))
+    print('Baseline geschrieben: %d GUIDs' % len(missing)); sys.exit(0)
+known = [g for g in missing if g in baseline]
+for g in known: del missing[g]
+if known: warns.append('%d bekannte Editor Verweise aus der Baseline ignoriert.' % len(known))
 for g, where in sorted(missing.items()):
     msg = 'Fehlender Verweis %s in %s' % (g, ', '.join(sorted(where)[:3]))
     (warns if not pkg_ok else errors).append(msg)

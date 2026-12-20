@@ -1,0 +1,12 @@
+# GUIDs, die Unity aus dem Editor mitbringt und die im Projekt nicht definiert sind. Erzeugt mit --write-baseline.
+03cfc4915c15d504a9ed85ecc404e607  # Assets/Settings/Renderer2D.asset
+19349a0f9a7ed4c48a27445bcf92e5e1  # Assets/Settings/Renderer2D.asset
+24ec0e140fb444a44ab96ee80844e18e  # Assets/Settings/Renderer2D.asset
+53a11f4ebaebf4049b3638ef78dc9664  # Assets/Settings/Renderer2D.asset
+5688ab254e4c0634f8d6c8e0792331ca  # Assets/Settings/Renderer2D.asset
+57d7c4c16e2765b47a4d2069b311bffe  # Assets/Settings/Renderer2D.asset
+77774d9009bb81447b048c907d4c6273  # Assets/Settings/Renderer2D.asset
+8f96cd657dc40064aa21efcc7e50a2e7  # Assets/Settings/Renderer2D.asset
+ce09d4a80b88c5a4eb9768fab4f1ee00  # Assets/Settings/Renderer2D.asset
+de02b375720b5c445afe83cd483bedf3  # Assets/Settings/Renderer2D.asset
+e5c6678ed2aaa91408dd3df699057aae  # Assets/Settings/Renderer2D.asset
