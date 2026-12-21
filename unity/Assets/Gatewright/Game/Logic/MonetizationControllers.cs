@@ -29,6 +29,8 @@ namespace Gatewright.Game
         double extraHours;
         int wavesAlready;
         bool showing;
+        /// <summary>Gilt das Angebot noch? Invalidate erhoeht den Zaehler, eine laufende Werbung bucht danach nichts.</summary>
+        int generation;
 
         /// <param name="saveNow">Speichert den Spielstand sofort. Wird direkt nach einer verbuchten Belohnung gerufen,
         /// damit ein Absturz oder Beenden direkt danach die Gutschrift nicht verliert. Darf null sein (Tests).</param>
@@ -74,19 +76,26 @@ namespace Gatewright.Game
         /// <summary>Angebot verwerfen (z. B. Willkommen Fenster geschlossen, falls Sam das so will).</summary>
         public void Dismiss() { if (!showing) { extraHours = 0; wavesAlready = 0; } }
 
+        /// <summary>
+        /// Spielstand zurueckgesetzt oder Aera Reset: Das Angebot gehoert zur alten Abwesenheit und wird ungueltig,
+        /// auch wenn gerade eine Werbung laeuft (deren Completed bucht dann nichts).
+        /// </summary>
+        public void Invalidate() { generation++; extraHours = 0; wavesAlready = 0; }
+
         /// <summary>Werbung zeigen. false, wenn nicht moeglich. onDone kommt genau einmal, wenn true zurueckkommt.</summary>
         public bool Request(Action<OfflineAdOutcome> onDone)
         {
             if (!CanShow) return false;
             showing = true;
             bool done = false;
+            int gen = generation;
             ads.Show(AdPlacements.OfflineDouble, delegate (AdResult res)
             {
                 if (done) return;
                 done = true;
                 showing = false;
                 var o = new OfflineAdOutcome { Result = res };
-                if (res == AdResult.Completed) Apply(o);
+                if (res == AdResult.Completed && gen == generation) Apply(o);
                 if (o.Applied && saveNow != null) saveNow();
                 if (onDone != null) onDone(o);
             });
@@ -114,6 +123,97 @@ namespace Gatewright.Game
             o.HoursExtra = h;
             o.GoldEarned = g.EarnO - gold0;
             o.WavesAdvanced = Math.Max(0, g.Wave - wave0);
+        }
+    }
+
+    /// <summary>Was "Gold gegen Werbung" gebracht hat.</summary>
+    public sealed class GoldAdOutcome
+    {
+        public AdResult Result;
+        public bool Applied;
+        public double Gold;
+    }
+
+    /// <summary>
+    /// "Gold gegen Werbung" im Willkommen Fenster (Platzierung welcome_gold). Angebot nur nach einer echten Abwesenheit
+    /// ab GatewrightParams.AdGoldMinAwayH, nie bei zurueckgestellter Uhr. Betrag = GameState.AdGoldReward() beim Angebot
+    /// (der Knopf zeigt ihn, gebucht wird genau dieser Betrag). Hoechstens einmal pro Willkommen Fenster: Dismiss beim
+    /// Schliessen, nach der Gutschrift ist das Angebot weg. Gutschrift nur nach Completed (mit instant_rewards meldet
+    /// EntitledRewardedAds sofort Completed), danach sofort saveNow. Das Gold zaehlt nicht fuer die Siegel (GrantGiftGold).
+    /// </summary>
+    public sealed class WelcomeGoldController
+    {
+        readonly Func<GameState> state;
+        readonly IRewardedAds ads;
+        readonly Action saveNow;
+        double amount;
+        bool showing;
+        int generation;
+
+        public WelcomeGoldController(Func<GameState> state, IRewardedAds ads, Action saveNow = null)
+        {
+            if (state == null) throw new ArgumentNullException("state");
+            this.state = state;
+            this.ads = ads ?? new NullRewardedAds();
+            this.saveNow = saveNow;
+        }
+
+        /// <summary>Gold, das der Knopf verspricht (0 = kein Angebot).</summary>
+        public double Amount { get { return amount; } }
+        public bool HasOffer { get { return amount > 0; } }
+        public bool IsShowing { get { return showing; } }
+        public bool CanShow { get { return HasOffer && !showing && ads.IsReady(AdPlacements.WelcomeGold); } }
+
+        /// <summary>Abwesenheit lang genug fuer das Angebot (echte Zeit, Uhr nicht zurueck).</summary>
+        public static bool Qualifies(OfflineReport r, GatewrightParams p)
+        {
+            if (r == null || p == null || r.ClockWentBackwards) return false;
+            return !double.IsNaN(r.HoursReal) && r.HoursReal >= p.AdGoldMinAwayH;
+        }
+
+        /// <summary>
+        /// Nach jedem Laden oder jeder Rueckkehr. Ein kurzer Bericht (z. B. die App Pause waehrend der Werbung) laesst ein
+        /// offenes Angebot stehen. Waehrend eine Werbung laeuft, bleibt der versprochene Betrag gleich.
+        /// </summary>
+        public void OnOfflineReport(OfflineReport r)
+        {
+            GameState g = state();
+            if (g == null || showing || !Qualifies(r, g.P)) return;
+            double a = g.AdGoldReward();
+            if (a <= 0) return;
+            amount = a;
+        }
+
+        /// <summary>Willkommen Fenster geschlossen: Angebot weg (nicht waehrend einer laufenden Werbung).</summary>
+        public void Dismiss() { if (!showing) amount = 0; }
+
+        /// <summary>Spielstand zurueckgesetzt oder Aera Reset: Angebot ungueltig, auch waehrend einer laufenden Werbung.</summary>
+        public void Invalidate() { generation++; amount = 0; }
+
+        /// <summary>Werbung zeigen (oder mit instant_rewards sofort gutschreiben). onDone genau einmal, wenn true.</summary>
+        public bool Request(Action<GoldAdOutcome> onDone)
+        {
+            if (!CanShow) return false;
+            showing = true;
+            bool done = false;
+            int gen = generation;
+            ads.Show(AdPlacements.WelcomeGold, delegate (AdResult res)
+            {
+                if (done) return;
+                done = true;
+                showing = false;
+                var o = new GoldAdOutcome { Result = res };
+                GameState g = state();
+                if (res == AdResult.Completed && gen == generation && amount > 0 && g != null)
+                {
+                    o.Gold = g.GrantGiftGold(amount);
+                    o.Applied = o.Gold > 0;
+                    amount = 0;
+                }
+                if (o.Applied && saveNow != null) saveNow();
+                if (onDone != null) onDone(o);
+            });
+            return true;
         }
     }
 

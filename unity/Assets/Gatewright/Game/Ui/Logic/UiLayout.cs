@@ -375,9 +375,11 @@ namespace Gatewright.Game
         }
 
         public const float ShopPageNeededH = 1330f;
-        public const int ShopMaxEntries = 4;
-        public const float ShopEntryH = 210f;
-        public const float ShopEntryGap = 16f;
+        /// <summary>Fuenf Karten: Adsfree, Werbebelohnungen sofort, Offline Werbung, Startpaket, Unterstuetzerpaket.</summary>
+        public const int ShopMaxEntries = 5;
+        public const float ShopEntryH = 182f;
+        public const float ShopEntryGap = 14f;
+        const float ShopEntriesTop = 240f;
 
         /// <summary>Aufbau des Shop Tabs, relativ zur Seite. count wird auf 0 bis ShopMaxEntries begrenzt.</summary>
         public static UiShopRects ShopPage(float pageW, int count)
@@ -387,13 +389,13 @@ namespace Gatewright.Game
             float inner = pageW - 2f * m;
             var r = new UiShopRects();
             r.Title = new UiRect(m, 40f, inner, 100f);
-            r.Notice = new UiRect(m, 150f, inner, 110f);
+            r.Notice = new UiRect(m, 146f, inner, 84f);
             r.Entries = new UiRect[n];
             for (int i = 0; i < n; i++)
             {
-                r.Entries[i] = new UiRect(m, 280f + i * (ShopEntryH + ShopEntryGap), inner, ShopEntryH);
+                r.Entries[i] = new UiRect(m, ShopEntriesTop + i * (ShopEntryH + ShopEntryGap), inner, ShopEntryH);
             }
-            r.Rules = new UiRect(m, 280f + ShopMaxEntries * (ShopEntryH + ShopEntryGap), inner, 140f);
+            r.Rules = new UiRect(m, ShopEntriesTop + ShopMaxEntries * (ShopEntryH + ShopEntryGap), inner, 110f);
             return r;
         }
 
@@ -405,9 +407,9 @@ namespace Gatewright.Game
             var r = new UiShopEntryRects();
             r.Button = new UiRect(cardW - pad - UiMetrics.BuyButtonW, (h - UiMetrics.BuyButtonH) * 0.5f, UiMetrics.BuyButtonW, UiMetrics.BuyButtonH);
             float tw = r.Button.X - 20f - pad;
-            r.Title = new UiRect(pad, 12f, tw, 56f);
-            r.Body = new UiRect(pad, 70f, tw, 84f);
-            r.Status = new UiRect(pad, 156f, tw, 42f);
+            r.Title = new UiRect(pad, 8f, tw, 52f);
+            r.Body = new UiRect(pad, 60f, tw, 78f);
+            r.Status = new UiRect(pad, 138f, tw, 38f);
             return r;
         }
 

@@ -6,7 +6,7 @@ using System.Text;
 namespace Gatewright.Game
 {
     /// <summary>
-    /// Gekaufte Produkte (z. B. no_ads). Liegt in einer eigenen Datei neben save.json, damit ein neues Spiel oder ein
+    /// Gekaufte Produkte (z. B. adsfree). Die alte Id no_ads gilt beim Lesen als adsfree. Liegt in einer eigenen Datei neben save.json, damit ein neues Spiel oder ein
     /// defekter Spielstand keine Kaeufe verliert. Fehlt die Datei, gibt es keine Berechtigungen (rueckwaertskompatibel).
     /// Die Berechtigungen aendern nie die Offline Obergrenze.
     /// </summary>
@@ -18,21 +18,24 @@ namespace Gatewright.Game
 
         readonly SortedSet<string> owned = new SortedSet<string>(StringComparer.Ordinal);
 
-        public bool NoAds { get { return Has(ProductIds.NoAds); } }
+        /// <summary>Paket Adsfree: keine Pflichtwerbung, Werbeknoepfe ausgeblendet.</summary>
+        public bool AdsFree { get { return Has(ProductIds.AdsFree); } }
+        /// <summary>Paket Werbebelohnungen sofort.</summary>
+        public bool InstantRewards { get { return Has(ProductIds.InstantRewards); } }
         public int Count { get { return owned.Count; } }
 
-        public bool Has(string id) { return id != null && owned.Contains(id); }
+        public bool Has(string id) { return id != null && owned.Contains(ProductIds.Normalize(id)); }
 
-        /// <summary>true, wenn neu hinzugekommen. Unbekannte Ids werden ignoriert.</summary>
+        /// <summary>true, wenn neu hinzugekommen. Unbekannte Ids werden ignoriert, no_ads wird adsfree.</summary>
         public bool Grant(string id)
         {
             if (!ProductIds.IsKnown(id)) return false;
-            return owned.Add(id);
+            return owned.Add(ProductIds.Normalize(id));
         }
 
         public string[] OwnedIds() { var a = new string[owned.Count]; owned.CopyTo(a); return a; }
 
-        /// <summary>{"Version":1,"Owned":["no_ads"]}</summary>
+        /// <summary>{"Version":1,"Owned":["adsfree"]}</summary>
         public string ToJson()
         {
             var sb = new StringBuilder();

@@ -343,6 +343,8 @@ namespace Gatewright.Game
         /// <summary>Gibt Premium Waehrung. Fuer Werbung nie erlaubt.</summary>
         public bool GrantsPremium;
         public ShopEntryState State;
+        /// <summary>false: Knopf ausgeblendet (Werbe Eintrag mit nur Adsfree).</summary>
+        public bool ButtonVisible = true;
         /// <summary>Preis nur, wenn der Dienst einen liefert. Sonst null (die Fake Implementierung liefert keinen).</summary>
         public string PriceText;
     }
@@ -350,7 +352,7 @@ namespace Gatewright.Game
     /// <summary>Regeln der Economy fuer Shop Eintraege (siehe CLAUDE.md).</summary>
     public static class ShopRules
     {
-        /// <summary>Werbung nur freiwillig und nie fuer Premium Waehrung.</summary>
+        /// <summary>Werbung mit Belohnung nur freiwillig und nie fuer Premium Waehrung. Pflichtwerbung ist nie ein Shop Eintrag.</summary>
         public static bool IsAllowed(ShopEntry e)
         {
             if (e == null) return false;
@@ -362,7 +364,8 @@ namespace Gatewright.Game
     /// <summary>Inhalt des Shop Tabs. Reine Platzhalter, keine Preise, keine Kaeufe.</summary>
     public sealed class ShopPageModel
     {
-        public const string NoAdsId = ProductIds.NoAds;
+        public const string AdsFreeId = ProductIds.AdsFree;
+        public const string InstantRewardsId = ProductIds.InstantRewards;
         /// <summary>Werbung hebt die Offline Obergrenze von OffCapH auf AdCapH (GatewrightParams).</summary>
         public const string OfflineDoubleId = AdPlacements.OfflineDouble;
         public const string StarterId = ProductIds.StarterPack;
@@ -373,21 +376,13 @@ namespace Gatewright.Game
         public string RulesText;
         public ShopEntry[] Entries;
 
+        /// <summary>Reihenfolge: Adsfree, Werbebelohnungen sofort, Offline Werbung, Startpaket, Unterstuetzerpaket.</summary>
         public static ShopPageModel Create()
         {
             var m = new ShopPageModel();
             m.Title = GameTexts.ShopPageTitle;
             m.NoticeText = GameTexts.ShopNotice;
             m.RulesText = GameTexts.ShopRulesText;
-
-            var noAds = new ShopEntry();
-            noAds.Id = NoAdsId;
-            noAds.Kind = ShopEntryKind.Iap;
-            noAds.Title = GameTexts.ShopNoAdsTitle;
-            noAds.Body = GameTexts.ShopNoAdsBody;
-            noAds.StatusText = GameTexts.ShopStatusPlaceholder;
-            noAds.ButtonText = GameTexts.ShopButtonSoon;
-            noAds.IsPlaceholder = true;
 
             var offline = new ShopEntry();
             offline.Id = OfflineDoubleId;
@@ -401,7 +396,8 @@ namespace Gatewright.Game
 
             m.Entries = new[]
             {
-                noAds,
+                Iap(AdsFreeId, GameTexts.ShopAdsFreeTitle, GameTexts.ShopAdsFreeBody),
+                Iap(InstantRewardsId, GameTexts.ShopInstantTitle, GameTexts.ShopInstantBody),
                 offline,
                 Iap(StarterId, GameTexts.ShopStarterTitle, GameTexts.ShopStarterBody),
                 Iap(SupporterId, GameTexts.ShopSupporterTitle, GameTexts.ShopSupporterBody),
@@ -411,15 +407,17 @@ namespace Gatewright.Game
 
         /// <summary>
         /// Wie Create(), aber Status und Knoepfe kommen aus den Diensten. Ohne bereiten Dienst bleibt der Platzhalter.
-        /// Ein Preis erscheint nur, wenn der Dienst einen liefert. Texte und Regeln bleiben gleich.
+        /// Ein Preis erscheint nur, wenn der Dienst einen liefert. Der Werbe Eintrag folgt den Paketen
+        /// (AdRewardRules.Mode aus purchases.Entitlements): Sofort abholen, ausgeblendet oder Werbung.
         /// </summary>
         public static ShopPageModel Create(PurchaseController purchases, OfflineAdController offlineAd)
         {
             ShopPageModel m = Create();
+            RewardMode mode = AdRewardRules.Mode(purchases != null ? purchases.Entitlements : null);
             foreach (ShopEntry e in m.Entries)
             {
                 if (e.Kind == ShopEntryKind.Iap) ApplyPurchase(e, purchases);
-                else if (e.Id == OfflineDoubleId) ApplyOfflineAd(e, offlineAd);
+                else if (e.Id == OfflineDoubleId) ApplyOfflineAd(e, offlineAd, mode);
             }
             return m;
         }
@@ -459,10 +457,20 @@ namespace Gatewright.Game
             }
         }
 
-        static void ApplyOfflineAd(ShopEntry e, OfflineAdController c)
+        static void ApplyOfflineAd(ShopEntry e, OfflineAdController c, RewardMode mode)
         {
+            if (mode == RewardMode.Hidden)
+            {
+                e.IsPlaceholder = false;
+                e.State = ShopEntryState.Unavailable;
+                e.StatusText = GameTexts.ShopStatusAdHidden;
+                e.ButtonText = GameTexts.ShopButtonLocked;
+                e.ButtonVisible = false;
+                return;
+            }
             if (c == null || !c.ServiceReady) return;
             e.IsPlaceholder = false;
+            bool instant = mode == RewardMode.Instant;
             if (c.IsShowing)
             {
                 e.State = ShopEntryState.Pending;
@@ -472,15 +480,15 @@ namespace Gatewright.Game
             else if (c.CanShow)
             {
                 e.State = ShopEntryState.Available;
-                e.StatusText = GameTexts.ShopStatusAdReady;
-                e.ButtonText = GameTexts.ShopButtonWatch;
+                e.StatusText = instant ? GameTexts.ShopStatusInstantReady : GameTexts.ShopStatusAdReady;
+                e.ButtonText = instant ? GameTexts.ShopButtonInstant : GameTexts.ShopButtonWatch;
                 e.ButtonEnabled = true;
             }
             else
             {
                 e.State = ShopEntryState.Unavailable;
                 e.StatusText = GameTexts.ShopStatusAdNoOffer;
-                e.ButtonText = GameTexts.ShopButtonWatch;
+                e.ButtonText = instant ? GameTexts.ShopButtonInstant : GameTexts.ShopButtonWatch;
             }
         }
 

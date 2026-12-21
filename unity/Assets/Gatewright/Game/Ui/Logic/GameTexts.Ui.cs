@@ -40,8 +40,10 @@ namespace Gatewright.Game
 
         // Shop: alles Platzhalter, keine Preise, keine echten Käufe.
         public const string ShopNotice = "Platzhalter. Hier gibt es noch nichts zu kaufen.";
-        public const string ShopNoAdsTitle = "Keine Werbung";
-        public const string ShopNoAdsBody = "Platzhalter: einmaliger Kauf im App Store. Preis folgt.";
+        public const string ShopAdsFreeTitle = "Adsfree";
+        public const string ShopAdsFreeBody = "Platzhalter: einmaliger Kauf. Keine Pflichtwerbung, Werbeknöpfe ausgeblendet.";
+        public const string ShopInstantTitle = "Werbebelohnungen sofort";
+        public const string ShopInstantBody = "Platzhalter: einmaliger Kauf. Werbe Belohnungen per Klick, ohne Werbung.";
         public const string ShopOfflineDoubleTitle = "Offline Zeit verdoppeln";
         public const string ShopOfflineDoubleBody = "Platzhalter: offline doppelt so lange sammeln. Werbung ansehen, freiwillig.";
         public const string ShopStarterTitle = "Startpaket";
@@ -50,7 +52,7 @@ namespace Gatewright.Game
         public const string ShopSupporterBody = "Platzhalter: unterstützt die Entwicklung. Inhalt und Preis folgen.";
         public const string ShopStatusPlaceholder = "Noch nicht verfügbar";
         public const string ShopButtonSoon = "Bald";
-        public const string ShopRulesText = "Werbung ist immer freiwillig. Es gibt keine Werbung für Premium Währung.";
+        public const string ShopRulesText = "Werbung mit Belohnung ist freiwillig und gibt nie Premium Währung. Pflichtwerbung nur selten in Pausen.";
 
         public static string WallHpValue(double now, double max)
         {

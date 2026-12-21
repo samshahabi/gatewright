@@ -248,12 +248,12 @@ namespace Gatewright.Game.Logic.Tests
                 ok(!SettingsPanelModel.Create(null, "1", new ResetConfirmFlow()).RestoreEnabled, "ohne Modell aus");
                 // Angeschlossen an PurchaseController.Restore
                 var store = new FakePurchases();
-                store.SetStatus(ProductIds.NoAds, ProductStatus.Owned);
+                store.SetStatus(ProductIds.AdsFree, ProductStatus.Owned);
                 var pc = new PurchaseController(store, new Entitlements(), null);
                 ok(pc.CanRestore && !pc.Restoring, "bereit");
                 RestoreOutcome got = RestoreOutcome.None;
                 ok(pc.Restore((added, success) => got = RestoreButtonModel.FromResult(added, success)), "gestartet");
-                ok(got == RestoreOutcome.Restored && pc.Entitlements.Has(ProductIds.NoAds), "no_ads zurueck");
+                ok(got == RestoreOutcome.Restored && pc.Entitlements.Has(ProductIds.AdsFree), "adsfree zurueck");
                 ok(pc.Restore((added, success) => got = RestoreButtonModel.FromResult(added, success)) && got == RestoreOutcome.NothingNew, "zweites Mal nichts Neues");
                 var down = new PurchaseController(new NullPurchases(), new Entitlements(), null);
                 ok(!down.CanRestore && !down.Restore(null), "Null Dienst: nicht moeglich");

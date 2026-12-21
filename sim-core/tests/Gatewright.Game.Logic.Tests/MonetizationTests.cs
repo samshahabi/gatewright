@@ -75,8 +75,8 @@ namespace Gatewright.Game.Logic.Tests
 
             test("Monetarisierung: Produkt Ids passen zum Shop", () =>
             {
-                ok(ProductIds.NoAds == "no_ads" && ProductIds.StarterPack == "starter_pack" && ProductIds.SupporterPack == "supporter_pack", "Ids");
-                ok(ShopPageModel.NoAdsId == ProductIds.NoAds && ShopPageModel.StarterId == ProductIds.StarterPack && ShopPageModel.SupporterId == ProductIds.SupporterPack, "Shop Ids");
+                ok(ProductIds.AdsFree == "adsfree" && ProductIds.InstantRewards == "instant_rewards" && ProductIds.StarterPack == "starter_pack" && ProductIds.SupporterPack == "supporter_pack", "Ids");
+                ok(ShopPageModel.AdsFreeId == ProductIds.AdsFree && ShopPageModel.InstantRewardsId == ProductIds.InstantRewards && ShopPageModel.StarterId == ProductIds.StarterPack && ShopPageModel.SupporterId == ProductIds.SupporterPack, "Shop Ids");
                 ok(ShopPageModel.OfflineDoubleId == AdPlacements.OfflineDouble, "Werbung Id");
                 var fp = new FakePurchases();
                 foreach (string id in ProductIds.All)
@@ -91,12 +91,12 @@ namespace Gatewright.Game.Logic.Tests
             test("Monetarisierung: Entitlements speichern und laden", () =>
             {
                 var e = new Entitlements();
-                ok(!e.NoAds && e.Count == 0, "leer");
-                ok(e.Grant(ProductIds.NoAds) && !e.Grant(ProductIds.NoAds), "Grant einmal");
+                ok(!e.AdsFree && e.Count == 0, "leer");
+                ok(e.Grant(ProductIds.AdsFree) && !e.Grant(ProductIds.AdsFree), "Grant einmal");
                 ok(!e.Grant("gems_100") && !e.Grant(null), "unbekannt ignoriert");
                 Entitlements back;
-                ok(Entitlements.TryParse(e.ToJson(), out back) && back.NoAds && back.Count == 1, "Roundtrip");
-                ok(e.ToJson() == "{\"Version\":1,\"Owned\":[\"no_ads\"]}", "Format " + e.ToJson());
+                ok(Entitlements.TryParse(e.ToJson(), out back) && back.AdsFree && back.Count == 1, "Roundtrip");
+                ok(e.ToJson() == "{\"Version\":1,\"Owned\":[\"adsfree\"]}", "Format " + e.ToJson());
                 ok(Entitlements.TryParse("{\"Version\":1}", out back) && back.Count == 0, "ohne Owned leer");
                 ok(Entitlements.TryParse("{\"Version\":2,\"Owned\":[\"starter_pack\",\"x\"],\"Neu\":1}", out back) && back.Has(ProductIds.StarterPack) && back.Count == 1, "unbekannte Felder und Ids");
                 ok(!Entitlements.TryParse("Muell", out back) && back.Count == 0, "defekt leer");
@@ -104,7 +104,7 @@ namespace Gatewright.Game.Logic.Tests
 
                 string d = TempDir();
                 ok(Entitlements.Load(d).Count == 0, "fehlende Datei leer (alter Spielstand)");
-                ok(e.Save(d) && Entitlements.Load(d).NoAds, "Datei Roundtrip");
+                ok(e.Save(d) && Entitlements.Load(d).AdsFree, "Datei Roundtrip");
                 File.WriteAllText(Path.Combine(d, Entitlements.FileName), "{kaputt");
                 ok(Entitlements.Load(d).Count == 0, "defekte Datei leer");
                 ok(Entitlements.Load(null).Count == 0 && !e.Save(null), "ohne Ordner");
@@ -249,13 +249,13 @@ namespace Gatewright.Game.Logic.Tests
                 OfflineReport r;
                 var g = LoadAfter(Prepared(), 10, false, out r);
                 string before = SaveData.Save(g);
-                var ent = new Entitlements(); ent.Grant(ProductIds.NoAds); ent.Grant(ProductIds.SupporterPack);
+                var ent = new Entitlements(); ent.Grant(ProductIds.AdsFree); ent.Grant(ProductIds.SupporterPack);
                 var pc = new PurchaseController(new FakePurchases(), ent, null);
                 var c = new OfflineAdController(() => g, new NullRewardedAds());
                 c.OnOfflineReport(r);
                 ok(!c.Request(null) && SaveData.Save(g) == before, "keine Werbung, keine Zusatzstunden trotz Kauf");
                 ok(r.HoursCredited == g.P.OffCapH, "Cap ohne Werbung bleibt OffCapH");
-                ok(pc.Entitlements.NoAds, "Kauf da");
+                ok(pc.Entitlements.AdsFree, "Kauf da");
             });
 
             // ---------------------------------------------------------------- Kaeufe
@@ -266,15 +266,15 @@ namespace Gatewright.Game.Logic.Tests
                 var pc = new PurchaseController(store, new Entitlements(), e => saves++);
                 PurchaseResult got = PurchaseResult.Failed;
                 store.NextResult = PurchaseResult.Cancelled;
-                ok(pc.Buy(ProductIds.NoAds, (id, r) => got = r) && got == PurchaseResult.Cancelled, "abgebrochen");
-                ok(!pc.Entitlements.NoAds && saves == 0, "nichts gespeichert");
+                ok(pc.Buy(ProductIds.AdsFree, (id, r) => got = r) && got == PurchaseResult.Cancelled, "abgebrochen");
+                ok(!pc.Entitlements.AdsFree && saves == 0, "nichts gespeichert");
                 store.NextResult = PurchaseResult.Failed;
-                pc.Buy(ProductIds.NoAds, (id, r) => got = r);
-                ok(got == PurchaseResult.Failed && !pc.Entitlements.NoAds, "Fehler");
+                pc.Buy(ProductIds.AdsFree, (id, r) => got = r);
+                ok(got == PurchaseResult.Failed && !pc.Entitlements.AdsFree, "Fehler");
                 store.NextResult = PurchaseResult.Purchased;
-                ok(pc.Buy(ProductIds.NoAds, (id, r) => got = r) && got == PurchaseResult.Purchased, "gekauft");
-                ok(pc.Entitlements.NoAds && saves == 1, "Berechtigung gespeichert");
-                ok(!pc.CanBuy(ProductIds.NoAds) && !pc.Buy(ProductIds.NoAds, null), "nicht doppelt");
+                ok(pc.Buy(ProductIds.AdsFree, (id, r) => got = r) && got == PurchaseResult.Purchased, "gekauft");
+                ok(pc.Entitlements.AdsFree && saves == 1, "Berechtigung gespeichert");
+                ok(!pc.CanBuy(ProductIds.AdsFree) && !pc.Buy(ProductIds.AdsFree, null), "nicht doppelt");
                 store.NextResult = PurchaseResult.Pending;
                 pc.Buy(ProductIds.StarterPack, (id, r) => got = r);
                 ok(got == PurchaseResult.Pending && !pc.Entitlements.Has(ProductIds.StarterPack), "ausstehend ohne Berechtigung");
@@ -285,12 +285,12 @@ namespace Gatewright.Game.Logic.Tests
                 var pc2 = new PurchaseController(store, new Entitlements(), e => saves++);
                 int added = -1; bool okRestore = false;
                 ok(pc2.Restore((n, s) => { added = n; okRestore = s; }), "Restore");
-                ok(okRestore && added == 1 && pc2.Entitlements.NoAds && saves == 2, "no_ads wiederhergestellt");
+                ok(okRestore && added == 1 && pc2.Entitlements.AdsFree && saves == 2, "adsfree wiederhergestellt");
                 store.RestoreSucceeds = false;
                 pc2.Restore((n, s) => { added = n; okRestore = s; });
                 ok(!okRestore && added == 0, "Restore Fehler");
                 var pcNull = new PurchaseController(null, null, null);
-                ok(!pcNull.CanBuy(ProductIds.NoAds) && !pcNull.Buy(ProductIds.NoAds, null) && !pcNull.Restore(null), "Null Dienst");
+                ok(!pcNull.CanBuy(ProductIds.AdsFree) && !pcNull.Buy(ProductIds.AdsFree, null) && !pcNull.Restore(null), "Null Dienst");
             });
 
             // ---------------------------------------------------------------- Shop
@@ -335,33 +335,33 @@ namespace Gatewright.Game.Logic.Tests
                     ok(!e.StatusText.Contains("-") && !e.ButtonText.Contains("-"), "ohne Striche " + e.Id);
                 }
                 var noAds = s.Entries[0];
-                ok(noAds.State == ShopEntryState.Available && noAds.ButtonEnabled && noAds.ButtonText == "Kaufen" && noAds.PriceText == null, "Keine Werbung kaufbar ohne Preis");
-                var ad = s.Entries[1];
+                ok(noAds.State == ShopEntryState.Available && noAds.ButtonEnabled && noAds.ButtonText == "Kaufen" && noAds.PriceText == null, "Adsfree kaufbar ohne Preis");
+                var ad = s.Entries[2];
                 ok(ad.State == ShopEntryState.Unavailable && !ad.ButtonEnabled && ad.Voluntary, "ohne Abwesenheit kein Angebot");
 
                 oc.OnOfflineReport(r);
-                ad = ShopPageModel.Create(pc, oc).Entries[1];
+                ad = ShopPageModel.Create(pc, oc).Entries[2];
                 ok(ad.State == ShopEntryState.Available && ad.ButtonEnabled && ad.ButtonText == "Ansehen", "Angebot nach langer Abwesenheit");
                 ads.AutoResolve = false;
                 oc.Request(null);
-                ad = ShopPageModel.Create(pc, oc).Entries[1];
+                ad = ShopPageModel.Create(pc, oc).Entries[2];
                 ok(ad.State == ShopEntryState.Pending && !ad.ButtonEnabled, "Werbung laeuft");
                 ads.Resolve(AdResult.Completed);
-                ad = ShopPageModel.Create(pc, oc).Entries[1];
+                ad = ShopPageModel.Create(pc, oc).Entries[2];
                 ok(ad.State == ShopEntryState.Unavailable && !ad.ButtonEnabled, "verbraucht");
 
-                pc.Buy(ProductIds.NoAds, null);
+                pc.Buy(ProductIds.AdsFree, null);
                 noAds = ShopPageModel.Create(pc, oc).Entries[0];
                 ok(noAds.State == ShopEntryState.Owned && !noAds.ButtonEnabled && noAds.StatusText == "Gekauft", "gekauft");
 
                 store.SetStatus(ProductIds.SupporterPack, ProductStatus.Unavailable);
-                var sup = ShopPageModel.Create(pc, oc).Entries[3];
+                var sup = ShopPageModel.Create(pc, oc).Entries[4];
                 ok(sup.State == ShopEntryState.Unavailable && !sup.ButtonEnabled, "nicht verfuegbar");
 
                 store.SetPrice(ProductIds.StarterPack, "1,99 €");
-                var st = ShopPageModel.Create(pc, oc).Entries[2];
+                var st = ShopPageModel.Create(pc, oc).Entries[3];
                 ok(st.PriceText == "1,99 €" && st.ButtonEnabled, "Preis nur vom Dienst");
-                ok(ShopPageModel.Create().Entries[2].PriceText == null, "Platzhalter ohne Preis");
+                ok(ShopPageModel.Create().Entries[3].PriceText == null, "Platzhalter ohne Preis");
             });
         }
     }

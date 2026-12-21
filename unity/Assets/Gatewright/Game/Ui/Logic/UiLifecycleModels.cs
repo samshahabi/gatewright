@@ -68,11 +68,21 @@ namespace Gatewright.Game
         public bool AdEnabled;
         /// <summary>Stunden, die eine freiwillige Werbung zusaetzlich anrechnen wuerde (0 wenn keine).</summary>
         public double AdExtraHours;
+        /// <summary>Paket Lage: Ad (Werbung), Instant (Sofort abholen), Hidden (nur Adsfree, Werbeknoepfe weg).</summary>
+        public RewardMode Mode = RewardMode.Ad;
+
+        /// <summary>Zweiter Knopf "Gold gegen Werbung" (WelcomeGoldController). Sichtbar nur mit Angebot und nicht Hidden.</summary>
+        public bool GoldVisible;
+        public bool GoldEnabled;
+        public string GoldText = "";
+        public double GoldAmount;
 
         // Eingaben von Create, damit AfterAd das Fenster mit den neuen Werten neu bauen kann.
         double inReal, inCredited, inGold, inCap, inAdCap;
         int inWaves;
         bool inCapped, inClockBack, inManager;
+        /// <summary>Angebot "Länger sammeln" vorhanden (unabhaengig vom Paket). AdVisible = adOffer und nicht Hidden.</summary>
+        bool adOffer;
 
         /// <summary>
         /// Knopf Zustand aus dem OfflineAdController: aktiv nur wenn sichtbar, Dienst bereit (canShow) und keine Werbung laeuft.
@@ -80,9 +90,50 @@ namespace Gatewright.Game
         /// </summary>
         public WelcomeSheetModel WithAd(bool canShow, bool showing)
         {
+            return WithAd(canShow, showing, Mode);
+        }
+
+        /// <summary>
+        /// Wie WithAd, mit Paket Lage. Hidden blendet den Knopf aus (AdVisible false, auch fuer das Layout).
+        /// Instant: Text "Länger sammeln, sofort abholen".
+        /// </summary>
+        public WelcomeSheetModel WithAd(bool canShow, bool showing, RewardMode mode)
+        {
+            Mode = mode;
+            AdVisible = adOffer && mode != RewardMode.Hidden;
             AdEnabled = AdVisible && canShow && !showing;
-            AdText = AdVisible && showing ? GameTexts.WelcomeAdShowing : GameTexts.WelcomeAdLonger;
+            if (AdVisible && showing) AdText = GameTexts.WelcomeAdShowing;
+            else AdText = mode == RewardMode.Instant ? GameTexts.WelcomeAdLongerInstant : GameTexts.WelcomeAdLonger;
             return this;
+        }
+
+        /// <summary>
+        /// Knopf "Gold gegen Werbung" aus dem WelcomeGoldController: sichtbar mit Angebot (oder waehrend die Werbung laeuft),
+        /// nie bei Hidden oder zurueckgestellter Uhr. Aktiv nur mit canShow.
+        /// </summary>
+        public WelcomeSheetModel WithGold(bool hasOffer, double amount, bool canShow, bool showing, RewardMode mode)
+        {
+            GoldVisible = !inClockBack && mode != RewardMode.Hidden && (showing || (hasOffer && amount > 0));
+            GoldEnabled = GoldVisible && canShow && !showing;
+            if (amount > 0) GoldAmount = amount;
+            if (!GoldVisible) { GoldText = ""; return this; }
+            if (showing) GoldText = GameTexts.WelcomeAdShowing;
+            else GoldText = mode == RewardMode.Instant ? GameTexts.WelcomeGoldInstant(GoldAmount) : GameTexts.WelcomeGoldAd(GoldAmount);
+            return this;
+        }
+
+        /// <summary>Neues Modell nach gutgeschriebenem Gold: Zeile Gold enthaelt den Bonus, der Gold Knopf ist weg.</summary>
+        public WelcomeSheetModel AfterGold(double gold)
+        {
+            if (inClockBack || !(gold > 0)) return this;
+            WelcomeSheetModel m = Create(inReal, inCredited, inGold + gold, inWaves, inCapped, false, inCap, inAdCap, inManager);
+            m.adOffer = adOffer;
+            m.AdExtraHours = AdExtraHours;
+            m.WithAd(false, false, Mode);
+            m.GoldVisible = false;
+            m.GoldEnabled = false;
+            m.GoldText = "";
+            return m;
         }
 
         /// <summary>
@@ -97,6 +148,8 @@ namespace Gatewright.Game
             int waves = inWaves + (wavesAdvanced > 0 ? wavesAdvanced : 0);
             double gold = inGold + (goldEarned > 0 ? goldEarned : 0);
             WelcomeSheetModel m = Create(inReal, credited, gold, waves, stillCapped, false, inAdCap, inAdCap, inManager);
+            m.adOffer = false;
+            m.Mode = Mode;
             m.AdVisible = false;
             m.AdEnabled = false;
             m.AdExtraHours = 0;
@@ -126,7 +179,8 @@ namespace Gatewright.Game
             m.Notice = w.HintText ?? "";
             double extra = ExtraHoursWithAd(hoursReal, capHours, adCapHours);
             m.AdExtraHours = capped ? extra : 0;
-            m.AdVisible = capped && extra > 0;
+            m.adOffer = capped && extra > 0;
+            m.AdVisible = m.adOffer;
             m.AdEnabled = false;
             return m;
         }
@@ -294,6 +348,8 @@ namespace Gatewright.Game
         public UiRect Notice;
         public UiRect Collect;
         public UiRect Ad;
+        /// <summary>Knopf Gold gegen Werbung (Hoehe 0, wenn nicht sichtbar).</summary>
+        public UiRect Gold;
     }
 
     /// <summary>Teile des Einstellungs Panels, relativ zur Karte (0,0 = links oben).</summary>
@@ -336,6 +392,12 @@ namespace Gatewright.Game
 
         public static UiWelcomeRects Welcome(float canvasW, float canvasH, int lineCount, bool hasNotice, bool adVisible)
         {
+            return Welcome(canvasW, canvasH, lineCount, hasNotice, adVisible, false);
+        }
+
+        /// <summary>Reihenfolge: Titel, Zeilen, Hinweis, Einsammeln, Gold (falls sichtbar), Länger sammeln (falls sichtbar).</summary>
+        public static UiWelcomeRects Welcome(float canvasW, float canvasH, int lineCount, bool hasNotice, bool adVisible, bool goldVisible)
+        {
             int n = lineCount < 0 ? 0 : lineCount;
             float w = CardWidth(canvasW);
             float inner = w - 2f * Pad;
@@ -354,6 +416,16 @@ namespace Gatewright.Game
             y += Gap + noticeH + Gap;
             r.Collect = new UiRect(Pad, y, inner, ButtonH);
             y += ButtonH;
+            if (goldVisible)
+            {
+                y += Gap;
+                r.Gold = new UiRect(Pad, y, inner, ButtonH);
+                y += ButtonH;
+            }
+            else
+            {
+                r.Gold = new UiRect(Pad, y, inner, 0f);
+            }
             if (adVisible)
             {
                 y += Gap;
