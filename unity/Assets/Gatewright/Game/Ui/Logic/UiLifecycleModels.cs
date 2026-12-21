@@ -68,10 +68,10 @@ namespace Gatewright.Game
         public bool AdEnabled;
         /// <summary>Stunden, die eine freiwillige Werbung zusaetzlich anrechnen wuerde (0 wenn keine).</summary>
         public double AdExtraHours;
-        /// <summary>Paket Lage: Ad (Werbung), Instant (Sofort abholen), Hidden (nur Adsfree, Werbeknoepfe weg).</summary>
+        /// <summary>Paket Lage: Ad (Werbung), Instant (Sofort abholen). Adsfree aendert die Knoepfe nicht.</summary>
         public RewardMode Mode = RewardMode.Ad;
 
-        /// <summary>Zweiter Knopf "Gold gegen Werbung" (WelcomeGoldController). Sichtbar nur mit Angebot und nicht Hidden.</summary>
+        /// <summary>Zweiter Knopf "Gold gegen Werbung" (WelcomeGoldController). Sichtbar nur mit Angebot.</summary>
         public bool GoldVisible;
         public bool GoldEnabled;
         public string GoldText = "";
@@ -81,7 +81,7 @@ namespace Gatewright.Game
         double inReal, inCredited, inGold, inCap, inAdCap;
         int inWaves;
         bool inCapped, inClockBack, inManager;
-        /// <summary>Angebot "Länger sammeln" vorhanden (unabhaengig vom Paket). AdVisible = adOffer und nicht Hidden.</summary>
+        /// <summary>Angebot "Länger sammeln" vorhanden (unabhaengig vom Paket). AdVisible = adOffer.</summary>
         bool adOffer;
 
         /// <summary>
@@ -93,14 +93,11 @@ namespace Gatewright.Game
             return WithAd(canShow, showing, Mode);
         }
 
-        /// <summary>
-        /// Wie WithAd, mit Paket Lage. Hidden blendet den Knopf aus (AdVisible false, auch fuer das Layout).
-        /// Instant: Text "Länger sammeln, sofort abholen".
-        /// </summary>
+        /// <summary>Wie WithAd, mit Paket Lage. Instant: Text "Länger sammeln, sofort abholen". Adsfree aendert nichts.</summary>
         public WelcomeSheetModel WithAd(bool canShow, bool showing, RewardMode mode)
         {
             Mode = mode;
-            AdVisible = adOffer && mode != RewardMode.Hidden;
+            AdVisible = adOffer;
             AdEnabled = AdVisible && canShow && !showing;
             if (AdVisible && showing) AdText = GameTexts.WelcomeAdShowing;
             else AdText = mode == RewardMode.Instant ? GameTexts.WelcomeAdLongerInstant : GameTexts.WelcomeAdLonger;
@@ -109,11 +106,11 @@ namespace Gatewright.Game
 
         /// <summary>
         /// Knopf "Gold gegen Werbung" aus dem WelcomeGoldController: sichtbar mit Angebot (oder waehrend die Werbung laeuft),
-        /// nie bei Hidden oder zurueckgestellter Uhr. Aktiv nur mit canShow.
+        /// nie bei zurueckgestellter Uhr. Aktiv nur mit canShow.
         /// </summary>
         public WelcomeSheetModel WithGold(bool hasOffer, double amount, bool canShow, bool showing, RewardMode mode)
         {
-            GoldVisible = !inClockBack && mode != RewardMode.Hidden && (showing || (hasOffer && amount > 0));
+            GoldVisible = !inClockBack && (showing || (hasOffer && amount > 0));
             GoldEnabled = GoldVisible && canShow && !showing;
             if (amount > 0) GoldAmount = amount;
             if (!GoldVisible) { GoldText = ""; return this; }

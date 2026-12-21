@@ -5,7 +5,7 @@ namespace Gatewright.Game
 {
     // Monetarisierung als Schnittstellen, ohne echtes SDK. Regeln (CLAUDE.md, Entscheidung Sam 21.12.2026): Rewarded Ads
     // immer freiwillig, nie fuer Premium Waehrung. Pflichtwerbung (Interstitial) nur in Intervallen an natuerlichen Pausen
-    // (InterstitialPolicy), kein Banner. Paket adsfree: keine Pflichtwerbung, Werbeknoepfe ausgeblendet.
+    // (InterstitialPolicy), kein Banner. Paket adsfree: keine Pflichtwerbung, freiwillige Werbeknoepfe bleiben.
     // Paket instant_rewards: Werbe Belohnungen per Klick ohne Werbung (EntitledRewardedAds).
 
     /// <summary>Ergebnis einer freiwilligen Werbung. Belohnt wird nur bei Completed.</summary>
@@ -37,7 +37,7 @@ namespace Gatewright.Game
     /// <summary>Produkt Ids im App Store. Passend zu den Shop Eintraegen (ShopPageModel).</summary>
     public static class ProductIds
     {
-        /// <summary>Keine Pflichtwerbung, Werbeknoepfe ausgeblendet.</summary>
+        /// <summary>Keine Pflichtwerbung, freiwillige Werbeknoepfe bleiben.</summary>
         public const string AdsFree = "adsfree";
         /// <summary>Werbe Belohnungen per Klick ohne Werbung.</summary>
         public const string InstantRewards = "instant_rewards";
@@ -232,23 +232,22 @@ namespace Gatewright.Game
     /// <summary>Wie Werbe Belohnungen angeboten werden, abhaengig von den Paketen.</summary>
     public enum RewardMode
     {
-        /// <summary>Kein Paket: Werbung ansehen, Belohnung nach Completed.</summary>
+        /// <summary>Ohne instant_rewards (auch mit adsfree): Werbung ansehen, Belohnung nach Completed.</summary>
         Ad = 0,
         /// <summary>instant_rewards (mit oder ohne adsfree): Knopf "Sofort abholen", keine Werbung, Belohnung sofort.</summary>
         Instant = 1,
-        /// <summary>Nur adsfree: Werbeknoepfe ausgeblendet, keine Werbe Belohnungen.</summary>
-        Hidden = 2,
     }
 
-    /// <summary>Matrix der Pakete fuer Werbe Belohnungen und Pflichtwerbung.</summary>
+    /// <summary>
+    /// Matrix der Pakete (Entscheidung Sam, 21.12.2026): adsfree entfernt nur die Pflichtwerbung, die freiwilligen
+    /// Werbeknoepfe bleiben. instant_rewards schreibt die Belohnung per Klick ohne Werbung gut.
+    /// </summary>
     public static class AdRewardRules
     {
         public static RewardMode Mode(Entitlements e)
         {
             if (e == null) return RewardMode.Ad;
-            if (e.InstantRewards) return RewardMode.Instant;
-            if (e.AdsFree) return RewardMode.Hidden;
-            return RewardMode.Ad;
+            return e.InstantRewards ? RewardMode.Instant : RewardMode.Ad;
         }
 
         /// <summary>Pflichtwerbung erlaubt: nur ohne adsfree. instant_rewards allein entfernt keine Pflichtwerbung.</summary>
@@ -257,7 +256,7 @@ namespace Gatewright.Game
 
     /// <summary>
     /// Haengt die Pakete vor einen IRewardedAds Dienst, damit die Controller (OfflineAdController, WelcomeGoldController)
-    /// unveraendert bleiben. Instant: immer bereit, Show meldet sofort Completed ohne Werbung. Hidden: nie bereit, Failed.
+    /// unveraendert bleiben. Instant: immer bereit, Show meldet sofort Completed ohne Werbung.
     /// Ad: der echte Dienst. Nach einer echten Werbung (jedes Ergebnis ausser Failed) ruft er rewardedShown, damit die
     /// Pflichtwerbung Abstand haelt.
     /// </summary>
@@ -281,7 +280,6 @@ namespace Gatewright.Game
             switch (Mode)
             {
                 case RewardMode.Instant: return !string.IsNullOrEmpty(placement);
-                case RewardMode.Hidden: return false;
                 default: return inner.IsReady(placement);
             }
         }
@@ -294,7 +292,6 @@ namespace Gatewright.Game
                 if (onDone != null) onDone(string.IsNullOrEmpty(placement) ? AdResult.Failed : AdResult.Completed);
                 return;
             }
-            if (m == RewardMode.Hidden) { if (onDone != null) onDone(AdResult.Failed); return; }
             inner.Show(placement, delegate (AdResult r)
             {
                 if (r != AdResult.Failed && rewardedShown != null) rewardedShown();

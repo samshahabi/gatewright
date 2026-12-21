@@ -18,7 +18,7 @@ namespace Gatewright.Game
 
         readonly SortedSet<string> owned = new SortedSet<string>(StringComparer.Ordinal);
 
-        /// <summary>Paket Adsfree: keine Pflichtwerbung, Werbeknoepfe ausgeblendet.</summary>
+        /// <summary>Paket Adsfree: keine Pflichtwerbung, freiwillige Werbeknoepfe bleiben.</summary>
         public bool AdsFree { get { return Has(ProductIds.AdsFree); } }
         /// <summary>Paket Werbebelohnungen sofort.</summary>
         public bool InstantRewards { get { return Has(ProductIds.InstantRewards); } }

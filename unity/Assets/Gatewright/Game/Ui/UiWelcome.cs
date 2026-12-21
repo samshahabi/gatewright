@@ -9,7 +9,7 @@ namespace Gatewright.Game
     /// MonetizationRuntime.OfflineAd (OfflineAdController): sichtbar nur bei erreichtem Maximum mit Mehrwert, aktiv mit bereitem
     /// Dienst, nach Completed zeigt das Fenster die neuen Werte (WelcomeSheetModel.AfterAd). Gespeichert wird im Controller.
     /// Zweiter Knopf "Gold gegen Werbung" ueber MonetizationRuntime.WelcomeGold (WelcomeSheetModel.WithGold, AfterGold).
-    /// Pakete (MonetizationRuntime.Mode): nur Adsfree blendet beide Werbeknoepfe aus, Werbebelohnungen sofort zeigt "sofort abholen".
+    /// Pakete (MonetizationRuntime.Mode): Werbebelohnungen sofort zeigt "sofort abholen". Adsfree laesst beide Werbeknoepfe stehen.
     /// "Einsammeln" meldet Collected (natuerliche Pause fuer die Pflichtwerbung) und verwirft das Gold Angebot.
     /// </summary>
     internal sealed class UiWelcome

@@ -18,8 +18,6 @@ namespace Gatewright.Game
         /// <summary>Knopf mit Paket "Werbebelohnungen sofort": Belohnung ohne Werbung.</summary>
         public const string ShopButtonInstant = "Sofort abholen";
         public const string ShopStatusInstantReady = "Ohne Werbung";
-        /// <summary>Nur Adsfree: Werbeknoepfe ausgeblendet.</summary>
-        public const string ShopStatusAdHidden = "Mit Adsfree ausgeblendet";
 
         public const string WelcomeAdLongerInstant = "Länger sammeln, sofort abholen";
 

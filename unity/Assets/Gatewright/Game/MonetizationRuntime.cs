@@ -48,7 +48,7 @@ namespace Gatewright.Game
             return OfflineClock.ToUnixMs(DateTime.UtcNow) / 1000.0;
         }
 
-        /// <summary>Aktuelle Paket Lage fuer Knoepfe (Ad, Instant, Hidden).</summary>
+        /// <summary>Aktuelle Paket Lage fuer Knoepfe (Ad, Instant).</summary>
         public static RewardMode Mode { get { return AdRewardRules.Mode(Purchases != null ? Purchases.Entitlements : null); } }
 
         /// <param name="saveNow">Sofort speichern (GameRunner.SaveNow), z. B. direkt nach einer Werbe Belohnung.</param>

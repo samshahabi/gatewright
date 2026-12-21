@@ -343,7 +343,7 @@ namespace Gatewright.Game
         /// <summary>Gibt Premium Waehrung. Fuer Werbung nie erlaubt.</summary>
         public bool GrantsPremium;
         public ShopEntryState State;
-        /// <summary>false: Knopf ausgeblendet (Werbe Eintrag mit nur Adsfree).</summary>
+        /// <summary>false: Knopf ausgeblendet. Derzeit immer sichtbar (Adsfree laesst die Werbeknoepfe stehen).</summary>
         public bool ButtonVisible = true;
         /// <summary>Preis nur, wenn der Dienst einen liefert. Sonst null (die Fake Implementierung liefert keinen).</summary>
         public string PriceText;
@@ -408,7 +408,7 @@ namespace Gatewright.Game
         /// <summary>
         /// Wie Create(), aber Status und Knoepfe kommen aus den Diensten. Ohne bereiten Dienst bleibt der Platzhalter.
         /// Ein Preis erscheint nur, wenn der Dienst einen liefert. Der Werbe Eintrag folgt den Paketen
-        /// (AdRewardRules.Mode aus purchases.Entitlements): Sofort abholen, ausgeblendet oder Werbung.
+        /// (AdRewardRules.Mode aus purchases.Entitlements): Sofort abholen oder Werbung.
         /// </summary>
         public static ShopPageModel Create(PurchaseController purchases, OfflineAdController offlineAd)
         {
@@ -459,15 +459,6 @@ namespace Gatewright.Game
 
         static void ApplyOfflineAd(ShopEntry e, OfflineAdController c, RewardMode mode)
         {
-            if (mode == RewardMode.Hidden)
-            {
-                e.IsPlaceholder = false;
-                e.State = ShopEntryState.Unavailable;
-                e.StatusText = GameTexts.ShopStatusAdHidden;
-                e.ButtonText = GameTexts.ShopButtonLocked;
-                e.ButtonVisible = false;
-                return;
-            }
             if (c == null || !c.ServiceReady) return;
             e.IsPlaceholder = false;
             bool instant = mode == RewardMode.Instant;

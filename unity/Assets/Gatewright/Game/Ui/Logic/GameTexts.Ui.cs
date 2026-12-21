@@ -41,7 +41,7 @@ namespace Gatewright.Game
         // Shop: alles Platzhalter, keine Preise, keine echten Käufe.
         public const string ShopNotice = "Platzhalter. Hier gibt es noch nichts zu kaufen.";
         public const string ShopAdsFreeTitle = "Adsfree";
-        public const string ShopAdsFreeBody = "Platzhalter: einmaliger Kauf. Keine Pflichtwerbung, Werbeknöpfe ausgeblendet.";
+        public const string ShopAdsFreeBody = "Platzhalter: einmaliger Kauf. Keine Pflichtwerbung mehr.";
         public const string ShopInstantTitle = "Werbebelohnungen sofort";
         public const string ShopInstantBody = "Platzhalter: einmaliger Kauf. Werbe Belohnungen per Klick, ohne Werbung.";
         public const string ShopOfflineDoubleTitle = "Offline Zeit verdoppeln";

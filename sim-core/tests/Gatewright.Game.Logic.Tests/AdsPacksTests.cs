@@ -80,10 +80,10 @@ namespace Gatewright.Game.Logic.Tests
             test("Pakete: Shop Texte ehrlich, ohne Preis und ohne Striche", () =>
             {
                 string[] all = { GameTexts.ShopAdsFreeTitle, GameTexts.ShopAdsFreeBody, GameTexts.ShopInstantTitle, GameTexts.ShopInstantBody,
-                    GameTexts.ShopRulesText, GameTexts.ShopButtonInstant, GameTexts.ShopStatusInstantReady, GameTexts.ShopStatusAdHidden,
+                    GameTexts.ShopRulesText, GameTexts.ShopButtonInstant, GameTexts.ShopStatusInstantReady,
                     GameTexts.WelcomeAdLongerInstant, GameTexts.WelcomeGoldAd(12345), GameTexts.WelcomeGoldInstant(12345) };
                 foreach (var s in all) ok(s.IndexOf('-') < 0 && s.IndexOf('\u2013') < 0 && s.IndexOf('\u2014') < 0, "Strich in " + s);
-                ok(GameTexts.ShopAdsFreeBody.Contains("Pflichtwerbung") && GameTexts.ShopAdsFreeBody.Contains("ausgeblendet"), "Adsfree sagt was es tut");
+                ok(GameTexts.ShopAdsFreeBody.Contains("Pflichtwerbung") && !GameTexts.ShopAdsFreeBody.Contains("ausgeblendet"), "Adsfree sagt was es tut, Werbeknoepfe bleiben");
                 ok(GameTexts.ShopInstantBody.Contains("ohne Werbung"), "Sofort sagt ohne Werbung");
                 ok(GameTexts.ShopRulesText.Contains("Premium") && GameTexts.ShopRulesText.Contains("Pflichtwerbung"), "Regeltext nennt Pflichtwerbung ehrlich");
                 ok(GameTexts.WelcomeGoldAd(12345).Contains("12,3K"), "Betrag im Knopf");
@@ -93,7 +93,8 @@ namespace Gatewright.Game.Logic.Tests
             test("Pakete: Matrix der vier Kombinationen", () =>
             {
                 ok(AdRewardRules.Mode(Ent(false, false)) == RewardMode.Ad && AdRewardRules.InterstitialsAllowed(Ent(false, false)), "keins");
-                ok(AdRewardRules.Mode(Ent(true, false)) == RewardMode.Hidden && !AdRewardRules.InterstitialsAllowed(Ent(true, false)), "nur adsfree");
+                // Entscheidung Sam 21.12.2026: adsfree entfernt nur die Pflichtwerbung, die Werbeknoepfe bleiben mit Werbung.
+                ok(AdRewardRules.Mode(Ent(true, false)) == RewardMode.Ad && !AdRewardRules.InterstitialsAllowed(Ent(true, false)), "nur adsfree");
                 ok(AdRewardRules.Mode(Ent(false, true)) == RewardMode.Instant && AdRewardRules.InterstitialsAllowed(Ent(false, true)), "nur sofort");
                 ok(AdRewardRules.Mode(Ent(true, true)) == RewardMode.Instant && !AdRewardRules.InterstitialsAllowed(Ent(true, true)), "beide");
                 ok(AdRewardRules.Mode(null) == RewardMode.Ad, "null");
@@ -120,13 +121,7 @@ namespace Gatewright.Game.Logic.Tests
                         var shop = ShopPageModel.Create(new PurchaseController(new FakePurchases(), ent, null), off).Entries[2];
                         var w = WelcomeSheetModel.Create(r.HoursReal, r.HoursCredited, r.GoldEarned, r.WavesAdvanced, r.Capped, false, 4, 8, true)
                             .WithAd(off.CanShow, off.IsShowing, mode).WithGold(gold.HasOffer, gold.Amount, gold.CanShow, gold.IsShowing, mode);
-                        if (mode == RewardMode.Hidden)
-                        {
-                            ok(!shop.ButtonVisible && !shop.ButtonEnabled && shop.StatusText == GameTexts.ShopStatusAdHidden, "Shop ausgeblendet " + tag);
-                            ok(!w.AdVisible && !w.GoldVisible, "Willkommen ohne Werbeknoepfe " + tag);
-                            ok(!off.CanShow && !off.Request(null) && !gold.Request(null) && inner.ShowCount == 0, "keine Belohnung " + tag);
-                            continue;
-                        }
+                        ok(mode == (ir ? RewardMode.Instant : RewardMode.Ad), "Modus " + tag);
                         ok(shop.ButtonVisible && shop.ButtonEnabled, "Shop Knopf " + tag);
                         ok(w.AdVisible && w.AdEnabled && w.GoldVisible && w.GoldEnabled, "Willkommen zwei Knoepfe " + tag);
                         if (mode == RewardMode.Instant)
