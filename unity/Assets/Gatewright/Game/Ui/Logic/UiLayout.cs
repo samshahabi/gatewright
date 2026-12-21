@@ -370,9 +370,9 @@ namespace Gatewright.Game
         }
 
         public const float ShopPageNeededH = 1330f;
-        public const int ShopMaxEntries = 3;
-        public const float ShopEntryH = 280f;
-        public const float ShopEntryGap = 20f;
+        public const int ShopMaxEntries = 4;
+        public const float ShopEntryH = 210f;
+        public const float ShopEntryGap = 16f;
 
         /// <summary>Aufbau des Shop Tabs, relativ zur Seite. count wird auf 0 bis ShopMaxEntries begrenzt.</summary>
         public static UiShopRects ShopPage(float pageW, int count)
@@ -392,16 +392,17 @@ namespace Gatewright.Game
             return r;
         }
 
-        /// <summary>Innenaufbau einer Shop Karte, relativ zur Karte.</summary>
+        /// <summary>Innenaufbau einer Shop Karte, relativ zur Karte. Knopf rechts mittig, Text links (wie die Mauer Zeile).</summary>
         public static UiShopEntryRects ShopEntry(float cardW)
         {
-            const float pad = 32f;
+            const float pad = 28f;
             float h = ShopEntryH;
             var r = new UiShopEntryRects();
-            r.Button = new UiRect(cardW - pad - UiMetrics.BuyButtonW, h - pad - UiMetrics.BuyButtonH, UiMetrics.BuyButtonW, UiMetrics.BuyButtonH);
-            r.Title = new UiRect(pad, 20f, cardW - 2f * pad, 56f);
-            r.Body = new UiRect(pad, 80f, cardW - 2f * pad, 48f);
-            r.Status = new UiRect(pad, r.Button.Y, r.Button.X - 20f - pad, UiMetrics.BuyButtonH);
+            r.Button = new UiRect(cardW - pad - UiMetrics.BuyButtonW, (h - UiMetrics.BuyButtonH) * 0.5f, UiMetrics.BuyButtonW, UiMetrics.BuyButtonH);
+            float tw = r.Button.X - 20f - pad;
+            r.Title = new UiRect(pad, 12f, tw, 56f);
+            r.Body = new UiRect(pad, 70f, tw, 84f);
+            r.Status = new UiRect(pad, 156f, tw, 42f);
             return r;
         }
 
