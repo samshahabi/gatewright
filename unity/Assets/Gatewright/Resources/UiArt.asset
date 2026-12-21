@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0e91b4edb9e6d47fe824abef1fa1fc62, type: 3}
+  m_Name: UiArt
+  m_EditorClassIdentifier: Gatewright.Game::Gatewright.Game.UiArt
+  topBar:
+    sprite: {fileID: 21300000, guid: cf851c13b6b5f420fb157b0aafd44e7e, type: 3}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  woodPanel:
+    sprite: {fileID: 21300000, guid: 86317296c6d724ed69ef81ced8910645, type: 3}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  row:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  iconFrame:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  buyNormal:
+    sprite: {fileID: 21300000, guid: 0ecddf6ab998140b6b739d0acba33d2c, type: 3}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  buyPressed:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  buyDisabled:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  goldNormal:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  goldPressed:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  goldDisabled:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  tabBar:
+    sprite: {fileID: 21300000, guid: 777df208dee8e4b11b4c0047a5c9c3c2, type: 3}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  tabInactive:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  tabActive:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  tabIcons:
+  - {fileID: 21300000, guid: 881f7e8d1193e4a2d97035fb6093bc85, type: 3}
+  - {fileID: 21300000, guid: 99fdfc855d5df42548597d028a654620, type: 3}
+  - {fileID: 21300000, guid: 16f827a1d4993436daf509090464a829, type: 3}
+  - {fileID: 21300000, guid: 6b97db999a5834506aeffce09ad27c5f, type: 3}
+  sheet:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  card:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  page:
+    sprite: {fileID: 0}
+    border: {x: 0, y: 0, z: 0, w: 0}
+    pixelsPerUnitMultiplier: 1
+  buildingIcons:
+  - {fileID: 21300000, guid: a46ea71817abf410589ccdc44ee91dc7, type: 3}
+  - {fileID: 21300000, guid: 63b7acdedd360448ebb8175a8498354b, type: 3}
+  - {fileID: 21300000, guid: 9346f6cec5b764065ae766a966e91278, type: 3}
+  - {fileID: 21300000, guid: 1d002f741bc2742ce8a26beafc8ccdd5, type: 3}
+  - {fileID: 21300000, guid: ff8ac068972b84c84b7884a9b8235c50, type: 3}

@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c8a862ef319f467d96cdcf500a7166c, type: 3}
+  m_Name: BuildingArt_Farm
+  m_EditorClassIdentifier: Gatewright.Game::Gatewright.Game.BuildingArt
+  stages:
+  - {fileID: 21300000, guid: 5c8e8580b106b476b9d866bdd5eb03d2, type: 3}
+  - {fileID: 21300000, guid: 636ca3f932c184a51a7268d46b7831de, type: 3}
+  - {fileID: 21300000, guid: 06c2c2ae5ee974347aa86e27d8a1ea63, type: 3}
+  - {fileID: 21300000, guid: 7311e692cda1e4717a33e2c97e3f28ff, type: 3}
+  - {fileID: 21300000, guid: 257b50d13dca248a79410edaabb59d89, type: 3}
+  plot: {fileID: 0}

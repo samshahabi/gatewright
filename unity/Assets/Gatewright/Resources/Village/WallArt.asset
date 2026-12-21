@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c8a862ef319f467d96cdcf500a7166c, type: 3}
+  m_Name: WallArt
+  m_EditorClassIdentifier: Gatewright.Game::Gatewright.Game.BuildingArt
+  stages:
+  - {fileID: 21300000, guid: cd70554ba6e404aa29d4f9dfeced5185, type: 3}
+  - {fileID: 21300000, guid: 77463e0759b4d4479b28bbec34f404eb, type: 3}
+  - {fileID: 21300000, guid: 193f79f1c02294a67a0e9f885a372740, type: 3}
+  - {fileID: 21300000, guid: b6e429122c4794691a64c36f980bf96d, type: 3}
+  - {fileID: 21300000, guid: af764696a592a4ffe9977d8ffb683757, type: 3}
+  plot: {fileID: 0}
