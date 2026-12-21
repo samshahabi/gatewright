@@ -13,6 +13,9 @@ namespace Gatewright.Game
         public readonly int[] Stages = new int[VillageConst.BuildingCount];
         /// <summary>Ära 0 bis 4 (Welle geteilt durch Wellen je Ära, auf 0 bis 4 begrenzt).</summary>
         public int EraIndex;
+        /// <summary>Ausbaustufe der Mauer 1 bis 5 aus GameState.Lw (WallStages).</summary>
+        public int WallStage = 1;
+        public int WallLevel;
 
         /// <summary>Ära Index aus Welle und Ära Länge. Ungültige Werte geben 0, zu große die letzte Ära.</summary>
         public static int EraIndexFor(int wave, int eraLen)
@@ -29,7 +32,7 @@ namespace Gatewright.Game
             return m;
         }
 
-        /// <summary>Liest den Stand ein, ohne etwas anzulegen. Gibt true zurück, wenn sich Stufe oder Ära geändert haben.</summary>
+        /// <summary>Liest den Stand ein, ohne etwas anzulegen. Gibt true zurück, wenn sich Stufe, Mauerstufe oder Ära geändert haben.</summary>
         public bool Refresh(GameState g)
         {
             bool changed = false;
@@ -47,6 +50,14 @@ namespace Gatewright.Game
                 }
             }
             if (g != null && g.P != null) era = EraIndexFor(g.Wave, g.P.EraLen);
+            int lw = (g != null) ? g.Lw : 0;
+            WallLevel = lw;
+            int wallStage = WallStages.StageFor(lw);
+            if (wallStage != WallStage)
+            {
+                WallStage = wallStage;
+                changed = true;
+            }
             if (era != EraIndex)
             {
                 EraIndex = era;

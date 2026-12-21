@@ -6,7 +6,7 @@ namespace Gatewright.Game
     /// <summary>
     /// Baut die Dorfszene per Code und legt sie nach VillageLayout aus: Kamera (oben 70 Prozent), Himmel, Hügel und Boden
     /// je Ära, fünf Bauplätze von links Richtung Mitte, Mauer rechts. Keine .unity Datei nötig.
-    /// Echte Bilder: Resources/Village/BuildingArt_* und EraArt_* (siehe BuildingArt, EraArt).
+    /// Echte Bilder: Resources/Village/BuildingArt_*, WallArt und EraArt_* (siehe BuildingArt, EraArt, Menü Gatewright/Art verbinden).
     /// </summary>
     public sealed class VillageScene
     {
@@ -26,6 +26,10 @@ namespace Gatewright.Game
         Camera _backdrop;
         EraLayer[] _eras;
         Transform _wall;
+        SpriteRenderer _wallRenderer;
+        BuildingArt _wallArt;
+        bool _wallCustom;
+        public int WallStage { get; private set; } = -1;
 
         public static VillageScene Build(Transform parent)
         {
@@ -60,10 +64,12 @@ namespace Gatewright.Game
 
             GameObject wallGo = new GameObject("Mauer");
             wallGo.transform.SetParent(Root, false);
-            SpriteRenderer wr = wallGo.AddComponent<SpriteRenderer>();
-            wr.sprite = PlaceholderSprites.Wall();
-            wr.sortingOrder = VillageLayers.Wall;
+            _wallRenderer = wallGo.AddComponent<SpriteRenderer>();
+            _wallRenderer.sortingOrder = VillageLayers.Wall;
             _wall = wallGo.transform;
+            // Mauer Stufen wie bei den Gebäuden über BuildingArt (stages 1 bis 5, plot bleibt leer).
+            _wallArt = Resources.Load<BuildingArt>(VillageConst.WallArtResource);
+            SetWallStage(1);
 
             Layout(Screen.width, Screen.height);
             ShowEra(0);
@@ -136,6 +142,12 @@ namespace Gatewright.Game
             Sprite ground = art != null ? art.ground : null;
             l.GroundCustom = ground != null;
             l.Ground = MakeLayer(go.transform, "Boden", ground != null ? ground : PlaceholderSprites.Ground(era), VillageLayers.Ground);
+            // Das KI Ära Bild ist eine ganze Landschaft mit Boden. Platzhalter Hügel und Boden würden es verdecken.
+            if (l.SkyCustom)
+            {
+                if (!l.HillsCustom) l.Hills.enabled = false;
+                if (!l.GroundCustom) l.Ground.enabled = false;
+            }
             go.SetActive(false);
             return l;
         }
@@ -160,7 +172,8 @@ namespace Gatewright.Game
             float sy = h / b.y;
             if (custom)
             {
-                float s = cover ? Mathf.Max(sx, sy) : sx;
+                float s = cover ? ArtFit.Cover(b.x, b.y, w, h) : sx;
+                if (!(s > 0f)) return;
                 sx = s;
                 sy = s;
             }
@@ -191,8 +204,37 @@ namespace Gatewright.Game
             for (int i = 0; i < Buildings.Length; i++)
             {
                 Buildings[i].transform.localPosition = new Vector3(g.SlotX[i], g.BuildingBaseY, 0f);
+                Buildings[i].SetSlotBox(g.SlotWidth, g.SlotMaxHeight);
             }
             _wall.localPosition = new Vector3(g.WallX, g.BuildingBaseY, 0f);
+            FitWall();
+        }
+
+        /// <summary>Zeigt die Mauer Stufe 1 bis 5. Echtes Bild aus Resources/Village/WallArt, sonst der Platzhalter.</summary>
+        public void SetWallStage(int stage)
+        {
+            if (stage < 1) stage = 1;
+            if (stage > VillageConst.StageCount) stage = VillageConst.StageCount;
+            if (stage == WallStage) return;
+            WallStage = stage;
+            Sprite sp = _wallArt != null ? _wallArt.Get(stage) : null;
+            _wallCustom = sp != null;
+            _wallRenderer.sprite = sp != null ? sp : PlaceholderSprites.Wall();
+            FitWall();
+        }
+
+        // Echtes Mauerbild seitentreu in die Mauer Box (Pivot unten Mitte, steht am Boden). Platzhalter in natürlicher Größe.
+        void FitWall()
+        {
+            if (_wall == null || _wallRenderer == null || _wallRenderer.sprite == null) return;
+            float s = 1f;
+            if (_wallCustom && Geometry != null)
+            {
+                Vector3 b = _wallRenderer.sprite.bounds.size;
+                float fit = ArtFit.Contain(b.x, b.y, Geometry.WallMaxWidth, Geometry.WallMaxHeight);
+                if (fit > 0f) s = fit;
+            }
+            _wall.localScale = new Vector3(s, s, 1f);
         }
 
         public void ShowEra(int era)
@@ -209,6 +251,7 @@ namespace Gatewright.Game
         {
             if (m == null) return;
             for (int i = 0; i < Buildings.Length; i++) Buildings[i].SetStage(m.Stages[i], animate);
+            SetWallStage(m.WallStage);
             ShowEra(m.EraIndex);
         }
     }

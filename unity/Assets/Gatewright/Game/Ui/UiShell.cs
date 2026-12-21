@@ -245,7 +245,6 @@ namespace Gatewright.Game
             topBarBg = topBar.gameObject.AddComponent<Image>();
             topBarBg.raycastTarget = false; // Beruehrungen gehen an die Szene durch
             UiSprites.Apply(topBarBg, art != null ? art.topBar : null, 1, UiPalette.TopBarFill);
-            topBarBg.type = Image.Type.Sliced;
 
             topContent = NewRect("Content", topBar);
             coinImg = NewImage("Coin", topContent);

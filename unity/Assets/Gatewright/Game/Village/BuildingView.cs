@@ -26,6 +26,10 @@ namespace Gatewright.Game
         SpriteRenderer _renderer;
         BoxCollider2D _collider;
         SmokeEmitter _smoke;
+        // Bauplatz Box für echte Bilder (Weltmaße). 0 = noch nicht gesetzt, dann bleibt die natürliche Größe.
+        float _boxW, _boxH;
+        // Grundskalierung des echten Bildes (Contain in die Box mal Stufengröße), Platzhalter immer 1.
+        float _baseScale = 1f;
 
         public SmokeEmitter Smoke { get { return _smoke; } }
 
@@ -54,6 +58,14 @@ namespace Gatewright.Game
             SetStage(s, false);
         }
 
+        /// <summary>Setzt die Box, in die ein echtes Bild (seitentreu, am Boden stehend) passen muss. Von VillageScene.Layout.</summary>
+        public void SetSlotBox(float width, float height)
+        {
+            _boxW = width;
+            _boxH = height;
+            if (Stage >= 0 && _renderer != null && _renderer.sprite != null) ApplyScale(_renderer.sprite, Stage, Art != null && Art.Get(Stage) != null);
+        }
+
         public void SetStage(int stage)
         {
             SetStage(stage, true);
@@ -68,16 +80,15 @@ namespace Gatewright.Game
             Stage = stage;
 
             Sprite sp = Art != null ? Art.Get(stage) : null;
+            bool custom = sp != null;
             if (sp == null) sp = PlaceholderSprites.Building(Id, stage);
             _renderer.sprite = sp;
             _renderer.sortingOrder = stage == 0 ? VillageLayers.Plot : VillageLayers.Building;
-            FitCollider(sp);
+            ApplyScale(sp, stage, custom);
 
             if (_smoke != null)
             {
                 _smoke.SetRunning(stage >= 1);
-                Vector3 size = sp.bounds.size;
-                _smoke.transform.localPosition = new Vector3(size.x * 0.22f, size.y, 0f);
             }
 
             if (grew)
@@ -86,13 +97,36 @@ namespace Gatewright.Game
             }
         }
 
-        void FitCollider(Sprite sp)
+        /// <summary>
+        /// Echte Bilder: seitentreu in die Bauplatz Box (ArtFit.Contain mal ArtFit.StageScale), Pivot unten Mitte, also am Boden.
+        /// Platzhalter behalten ihre Größe. Collider und Rauch werden in lokalen Maßen nachgeführt.
+        /// </summary>
+        void ApplyScale(Sprite sp, int stage, bool custom)
         {
             Vector3 size = sp.bounds.size;
-            float w = size.x < MinTapSize ? MinTapSize : size.x;
-            float h = size.y < MinTapSize ? MinTapSize : size.y;
+            float scale = 1f;
+            if (custom)
+            {
+                float fit = ArtFit.Contain(size.x, size.y, _boxW, _boxH);
+                if (fit > 0f) scale = fit * ArtFit.StageScale(stage);
+            }
+            _baseScale = scale;
+            if (!_tap.Active && !_pop.Active) transform.localScale = new Vector3(scale, scale, 1f);
+
+            // Tippfläche mindestens MinTapSize in Weltmaßen, deshalb durch die Skalierung teilen.
+            float minLocal = MinTapSize / scale;
+            float w = size.x < minLocal ? minLocal : size.x;
+            float h = size.y < minLocal ? minLocal : size.y;
             _collider.size = new Vector2(w, h);
             _collider.offset = new Vector2(0f, size.y * 0.5f);
+
+            if (_smoke != null)
+            {
+                _smoke.transform.localPosition = new Vector3(size.x * 0.22f, size.y, 0f);
+                // Rauch in Weltmaßen gleich groß halten, egal wie stark das Bild skaliert ist.
+                float inv = 1f / scale;
+                _smoke.transform.localScale = new Vector3(inv, inv, 1f);
+            }
         }
 
         /// <summary>Löst dieselbe Wirkung aus wie ein Tippen. Für Tests im Editor.</summary>
@@ -131,7 +165,7 @@ namespace Gatewright.Game
                     sy *= ty;
                 }
             }
-            transform.localScale = new Vector3(sx, sy, 1f);
+            transform.localScale = new Vector3(sx * _baseScale, sy * _baseScale, 1f);
         }
     }
 }

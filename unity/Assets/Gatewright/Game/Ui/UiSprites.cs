@@ -101,7 +101,11 @@ namespace Gatewright.Game
             if (art != null)
             {
                 img.sprite = art;
-                img.type = Image.Type.Sliced;
+                // 9 Slice nur mit Border, sonst ganzes Bild im Seitenverhaeltnis (nicht verzerrt).
+                Vector4 border = art.border;
+                bool sliced = UiImageModes.For(border.x, border.y, border.z, border.w) == UiImageMode.Sliced;
+                img.type = sliced ? Image.Type.Sliced : Image.Type.Simple;
+                img.preserveAspect = !sliced;
                 img.color = Color.white;
                 float m = slot.pixelsPerUnitMultiplier;
                 img.pixelsPerUnitMultiplier = (m > 0.01f) ? m : 1f;
@@ -110,6 +114,7 @@ namespace Gatewright.Game
             {
                 img.sprite = Placeholder(radius);
                 img.type = Image.Type.Sliced;
+                img.preserveAspect = false;
                 img.color = ToColor(placeholderColor);
                 img.pixelsPerUnitMultiplier = 1f;
             }

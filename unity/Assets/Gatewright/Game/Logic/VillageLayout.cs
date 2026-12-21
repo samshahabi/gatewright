@@ -16,6 +16,10 @@ namespace Gatewright.Game
         public float[] SlotX = new float[VillageConst.BuildingCount];
         public float BuildingBaseY;
         public float WallX;
+        /// <summary>Box, in die ein echtes Gebäudebild (Stufe 5) passen muss. Breite aus dem Abstand der Bauplätze.</summary>
+        public float SlotWidth, SlotMaxHeight;
+        /// <summary>Box, in die ein echtes Mauerbild passen muss (hochformatig).</summary>
+        public float WallMaxWidth, WallMaxHeight;
         /// <summary>Höhe der Szene in Pixeln auf dem Bildschirm (nur zur Information).</summary>
         public float ScenePixelHeight;
     }
@@ -37,6 +41,15 @@ namespace Gatewright.Game
         public const float SlotStartU = 0.13f;
         public const float SlotStepU = 0.15f;
         public const float WallU = 0.9f;
+        /// <summary>Anteil des Bauplatzabstands, den ein Gebäude breit sein darf (Rest ist Luft zum Nachbarn).</summary>
+        public const float SlotFill = 0.92f;
+        /// <summary>Größte Gebäudehöhe als Anteil der sichtbaren Höhe.</summary>
+        public const float BuildingMaxHeightFraction = 0.3f;
+        /// <summary>Mauer Box: Breite als Anteil der sichtbaren Breite, Höhe als Anteil der sichtbaren Höhe.</summary>
+        public const float WallWidthU = 0.16f;
+        public const float WallHeightFraction = 0.34f;
+        /// <summary>Mauer Box höchstens so breit wie dieser Anteil ihrer Höhe (bleibt auch im Querformat hochformatig).</summary>
+        public const float WallMaxAspect = 0.75f;
         public const float DefaultWidth = 1080f;
         public const float DefaultHeight = 1920f;
 
@@ -79,6 +92,10 @@ namespace Gatewright.Game
                 g.SlotX[i] = g.Left + visW * (SlotStartU + SlotStepU * i);
             }
             g.WallX = g.Left + visW * WallU;
+            g.SlotWidth = visW * SlotStepU * SlotFill;
+            g.SlotMaxHeight = visH * BuildingMaxHeightFraction;
+            g.WallMaxHeight = visH * WallHeightFraction;
+            g.WallMaxWidth = Math.Min(visW * WallWidthU, g.WallMaxHeight * WallMaxAspect);
             return g;
         }
     }
