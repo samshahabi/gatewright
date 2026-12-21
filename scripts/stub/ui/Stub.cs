@@ -67,7 +67,7 @@ namespace UnityEngine
     public enum SpriteMeshType { FullRect }
     public class Texture : Object { public TextureWrapMode wrapMode; public FilterMode filterMode; }
     public class Texture2D : Texture { public Texture2D(int w, int h, TextureFormat f, bool mip) { } public void SetPixels32(Color32[] px) { } public void Apply() { } }
-    public class Sprite : Object { public Texture2D texture; public Rect rect; public float pixelsPerUnit;
+    public class Sprite : Object { public Texture2D texture; public Rect rect; public float pixelsPerUnit; public Vector4 border;
         public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType m, Vector4 border) => new Sprite();
         public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType m) => new Sprite();
         public static Sprite Create(Texture2D t, Rect r, Vector2 pivot) => new Sprite(); public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu) => new Sprite(); }

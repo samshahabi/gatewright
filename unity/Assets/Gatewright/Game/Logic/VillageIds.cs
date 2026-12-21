@@ -28,6 +28,9 @@ namespace Gatewright.Game
             return "Village/BuildingArt_" + BuildingKeys[(int)id];
         }
 
+        /// <summary>Mauer Stufen 1 bis 5 als BuildingArt (gleiches Muster wie die Betriebe): Resources/Village/WallArt.</summary>
+        public const string WallArtResource = "Village/WallArt";
+
         /// <summary>Ära 1 bis 5, z. B. Resources/Village/EraArt_1.</summary>
         public static string EraArtResource(int eraIndex)
         {
