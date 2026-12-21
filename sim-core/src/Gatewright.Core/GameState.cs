@@ -19,13 +19,16 @@ namespace Gatewright.Core
         public int[] Own = new int[5]; public bool[] Mgr = new bool[5];
         public int Lw, Lt, Lg, Wave, Falls, Attempts, Row, MaxRow, Retreats, BossDone;
         public double Wt, FallT, T, MaxStall, CurStall;
+        /// <summary>Fehlende Mauer HP (Schaden seit dem letzten vollen Stand). 0 = volle Mauer. Gespeichert wird der Schaden,
+        /// damit ein fehlendes Feld und ein frischer Zustand volle HP bedeuten und ein Mauer Ausbau die Differenz sofort gutschreibt.</summary>
+        public double WallDmg;
         public GameState(GatewrightParams p, EraParams e) { P = p; E = e; Reset(); }
 
         public void Reset()
         {
             Gold = EarnA = EarnO = 0; Own = new[] { 1, 0, 0, 0, 0 }; Mgr = new bool[5];
             Lw = Lt = Lg = 0; Wave = 0; Wt = 0; FallT = 0; Falls = 0; Attempts = 0;
-            Row = 0; T = 0; MaxStall = 0; CurStall = 0; MaxRow = 0; Retreats = 0; BossDone = -1;
+            Row = 0; T = 0; MaxStall = 0; CurStall = 0; MaxRow = 0; Retreats = 0; BossDone = -1; WallDmg = 0;
         }
         public static double Mult(int n) { int c = 0; foreach (var m in GatewrightParams.Miles) if (n >= m) c++; return Math.Pow(2, c); }
         public double Gm() => 1 + P.MetaBonus * Meta;
@@ -46,6 +49,15 @@ namespace Gatewright.Core
             return q * (k == 0 ? 40 * Math.Pow(g, Lw) : k == 1 ? 60 * Math.Pow(g, Lt) : 80 * Math.Pow(g, Lg));
         }
         public double WallHp() => 150 * Math.Pow(1.13, Lw);
+        /// <summary>true wenn die Mauer laufende HP fuehrt (siehe GatewrightParams.WallHpMode).</summary>
+        public bool WallHpRunning() => P.WallHpMode == 2 || (P.WallHpMode == 1 && PlayerMode);
+        /// <summary>Aktuelle Mauer HP (0..WallHp()). Ohne laufende HP immer voll.</summary>
+        public double WallHpCurrent() => WallHpRunning() ? Math.Max(0.0, WallHp() - WallDmg) : WallHp();
+        void RegenWall(double seconds)
+        {
+            if (WallDmg <= 0 || seconds <= 0) return;
+            WallDmg = Math.Max(0.0, WallDmg - P.WallRegenPerSec * WallHp() * seconds);
+        }
         public double Dps() => 6 * Math.Pow(1.13, Lt) * (1 + 0.02 * Lg);
         public double Strength(int w, int row = 0)
         {
@@ -116,8 +128,12 @@ namespace Gatewright.Core
         {
             double d = Danger(Wave, Row, WVar(Wave));
             if (online) Attempts++;
-            if (d >= 1.0)
+            bool run = WallHpRunning();
+            // Laufende HP: Schaden der Welle (d als Anteil der Max HP) kommt auf den bisherigen Schaden. Ohne Vorschaden gleich d >= 1.
+            double load = run ? d + WallDmg / WallHp() : d;
+            if (load >= 1.0)
             {
+                WallDmg = 0;
                 Falls++; Row++; MaxRow = Math.Max(MaxRow, Row);
                 double rep = 1.2 * Cd(0), pay = Math.Min(Gold * P.RepCap, rep); Gold -= pay; FallT = P.FallSeconds;
                 if (Row >= P.RetreatAfter) { Wave = Math.Max(0, Wave - P.RetreatWaves); Row = 0; Retreats++; }
@@ -125,6 +141,7 @@ namespace Gatewright.Core
                 return false;
             }
             Row = 0;
+            if (run) WallDmg += d * WallHp();
             if (Boss(Wave)) BossDone = Wave / P.EraLen;
             Wave++; return true;
         }
@@ -135,6 +152,7 @@ namespace Gatewright.Core
             T += 1.0; double a = Income(); Gold += a; EarnA += a;
             if (FallT > 0) FallT = Math.Max(0.0, FallT - 1);
             if (CurStall > 0) CurStall += 1;
+            if (WallHpRunning()) RegenWall(1.0);
             Wt += 1;
             if (Wt >= P.WaveInt)
             {
@@ -166,8 +184,14 @@ namespace Gatewright.Core
             double c = Cd(n); if (Gold < c) return false;
             Gold -= c; if (n == 0) Lw++; else if (n == 1) Lt++; else Lg++; return true;
         }
+        /// <summary>Maximale Mauer HP (Stufe). Laufende HP: WallHpCurrent().</summary>
         public double WallHpNow() => WallHp();
         public double DangerNextWave() => Danger(Wave, Row, 1.0);
+        /// <summary>Gefahr der naechsten Welle inklusive Vorschaden: DangerNextWave() + WallDmg / Max HP (ohne laufende HP = DangerNextWave()).
+        /// Ab 1,0 faellt die Mauer in der naechsten Welle (ohne Varianz, nur Anzeige).</summary>
+        public double DangerNextWaveWithDamage() => DangerNextWave() + (WallHpRunning() ? WallDmg / WallHp() : 0.0);
+        /// <summary>Prognose: aktuelle HP minus erwarteter Schaden der naechsten Welle (ohne Varianz), mindestens 0. Nur Anzeige.</summary>
+        public double WallHpAfterNextWave() => Math.Max(0.0, WallHpCurrent() - DangerNextWave() * WallHp());
         public double IncomePerSecond() => Income();
 
         /// <summary>Player mode offline: only automatic defense, no businesses, no managers.</summary>
@@ -188,6 +212,8 @@ namespace Gatewright.Core
 
         public void Offline(double hours, bool ad)
         {
+            // Offline kaempft niemand: die Mauer nimmt keinen Schaden und regeneriert ueber die echte Abwesenheit (nicht gekappt).
+            if (WallHpRunning() && hours > 0) RegenWall(hours * 3600);
             double h = Math.Min(hours, ad ? P.AdCapH : P.OffCapH), te = P.OfflineEff * h * 3600; int nw = 0;
             while (te > 0)
             {

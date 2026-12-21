@@ -93,7 +93,7 @@ namespace Gatewright.Game
             m.DangerText = "Gefahr der nächsten Welle " + NumberFormat.Percent(m.DangerValue)
                 + (m.DangerValue >= 1.0 ? " (Mauer fällt)" : "");
 
-            m.WallText = "Mauer HP " + NumberFormat.Format(g.WallHpNow());
+            m.WallText = "Mauer HP " + NumberFormat.Format(g.WallHpCurrent()) + "/" + NumberFormat.Format(g.WallHpNow());
             m.Falls = g.Falls;
             m.FallsText = "Mauerfälle " + NumberFormat.Whole(g.Falls);
 

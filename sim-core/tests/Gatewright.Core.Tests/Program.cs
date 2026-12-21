@@ -251,6 +251,100 @@ Test("Save: nicht endliche Werte werden begrenzt statt ungueltiges JSON zu schre
     True(l.Gold == double.MaxValue && l.EarnA == 0, "Begrenzung");
 });
 
+// ---- Laufende Mauer HP (eigene Mechanik, nicht im Referenzmodell) ----
+GameState Wp(int mode = 1) { var g = new GameState(new GatewrightParams { WallHpMode = mode }, EraParams.B); g.PlayerMode = true; return g; }
+// Sucht eine Welle mit 0 < Gefahr < 1 (mit Varianz), damit Schaden ohne Mauerfall messbar ist.
+double Mid(GameState g)
+{
+    for (int lt = 0; lt < 40; lt++) for (int w = 0; w < 60; w++)
+    {
+        g.Lt = lt; g.Wave = w; double d = g.Danger(w, g.Row, g.WVar(w));
+        if (d > 0.2 && d < 0.8) return d;
+    }
+    throw new Exception("keine Welle mit mittlerer Gefahr gefunden");
+}
+Test("Mauer HP: Standard aendert den Bot Modus nicht (Referenz bleibt)", () =>
+{
+    True(!new GameState(new GatewrightParams(), EraParams.B).WallHpRunning(), "Bot Modus darf keine laufenden HP haben");
+    var off = Simulation.Active(new GatewrightParams { WallHpMode = 0 }, EraParams.B);
+    for (int i = 0; i < 6; i++) True(off[i].Gain == act[i].Gain && off[i].ActMin == act[i].ActMin && off[i].Falls == act[i].Falls, "Run " + i);
+});
+Test("Mauer HP: frisch voll, Welle zieht erwarteten Schaden ab", () =>
+{
+    var g = Wp(); True(g.WallHpRunning() && g.WallDmg == 0 && g.WallHpCurrent() == g.WallHp(), "frisch voll");
+    double d = Mid(g), max = g.WallHp();
+    True(g.ResolveWave(), "Welle gehalten"); Near(d * max, g.WallDmg, 1e-9, "Schaden"); Near(max * (1 - d), g.WallHpCurrent(), 1e-9, "HP jetzt");
+    True(g.Falls == 0 && g.Row == 0, "kein Fall");
+});
+Test("Mauer HP: Vorschaden plus Welle laesst die Mauer fallen (Fall Regel bleibt)", () =>
+{
+    var g = Wp(); double d = Mid(g), max = g.WallHp(); g.Gold = 1e6; g.WallDmg = max * (1 - d) + 1e-6;
+    double gold = g.Gold; int wave = g.Wave;
+    True(!g.ResolveWave(), "Mauer muss fallen"); True(g.Falls == 1 && g.Row == 1 && g.Wave == wave, "Fall gezaehlt");
+    True(g.WallDmg == 0 && g.WallHpCurrent() == max, "nach Fall wieder voll");
+    True(g.Gold >= gold * 0.5 - 1e-6 && g.FallT == g.P.FallSeconds, "Einkommensdelle und max 50 Prozent Verlust");
+    var r = Wp(0); Mid(r); r.Wave = g.Wave; r.Lt = g.Lt; r.WallDmg = max * (1 - d) + 1e-6;
+    True(r.ResolveWave() && r.WallDmg == max * (1 - d) + 1e-6, "Modus 0: Vorschaden zaehlt nicht");
+});
+Test("Mauer HP: Rueckzug nach 3 Faellen in Folge auch mit laufenden HP", () =>
+{
+    var g = Wp(); g.Wave = 20;
+    for (int i = 0; i < 3; i++) True(!g.ResolveWave(), "Fall " + i);
+    True(g.Wave == 17 && g.Row == 0 && g.Retreats == 1 && g.WallDmg == 0, "Rueckzug");
+});
+Test("Mauer HP: langsame Regeneration zwischen den Wellen, nie ueber Max", () =>
+{
+    var g = Wp(); g.Lt = 60; double max = g.WallHp(); g.WallDmg = 0.5 * max;
+    for (int i = 0; i < 10; i++) g.Tick();
+    Near(0.5 * max - 10 * g.P.WallRegenPerSec * max, g.WallDmg, 1e-9, "10 s Regeneration");
+    for (int i = 0; i < 200; i++) g.Tick();
+    True(g.WallDmg == 0 && g.WallHpCurrent() == max, "voll, nicht darueber");
+    True(g.P.WallRegenPerSec > 0 && g.P.WallRegenPerSec * g.P.WaveInt < 1, "langsam: eine Wellenpause heilt nicht alles");
+});
+Test("Mauer HP: Ausbau schreibt die Differenz gut", () =>
+{
+    var g = Wp(); g.Gold = 1e9; g.WallDmg = 50; double cur = g.WallHpCurrent(), max0 = g.WallHp();
+    True(g.TryBuyDefense(DefenseKind.Wall), "Kauf"); Near(cur + (g.WallHp() - max0), g.WallHpCurrent(), 1e-9, "Differenz"); True(g.WallDmg == 50, "Schaden bleibt");
+});
+Test("Mauer HP: Offline nie Schaden, regeneriert ueber die Abwesenheit", () =>
+{
+    var g = Wp(); g.Own = new[] { 30, 20, 10, 5, 2 }; g.Mgr = new[] { true, true, true, true, true }; g.Wave = 30;
+    double max = g.WallHp(); g.WallDmg = 0.9 * max; g.Offline(12, false);
+    True(g.WallDmg == 0 && g.Falls == 0, "nach langer Abwesenheit voll, kein Fall");
+    var s = Wp(); s.Wave = 5; s.WallDmg = 0.9 * s.WallHp(); double d0 = s.WallDmg; s.Offline(10.0 / 3600, false);
+    True(s.WallDmg < d0 && s.WallDmg > 0, "kurze Abwesenheit: teilweise"); Near(d0 - 10 * s.P.WallRegenPerSec * s.WallHp(), s.WallDmg, 1e-6, "10 s");
+    var z = Wp(); z.WallDmg = 40; z.Offline(-1, false); True(z.WallDmg == 40, "negative Zeit aendert nichts");
+});
+Test("Mauer HP: Save Roundtrip, altes Save ohne Feld = volle HP", () =>
+{
+    var g = Wp(); g.WallDmg = 37.25; var l = SaveData.Load(SaveData.Save(g), new GatewrightParams(), EraParams.B);
+    True(l.WallDmg == 37.25 && l.WallHpCurrent() == g.WallHpCurrent(), "Roundtrip");
+    var old = SaveData.Load("{\"Gold\":5,\"Lw\":2,\"PlayerMode\":true}", new GatewrightParams(), EraParams.B);
+    True(old.WallDmg == 0 && old.WallHpCurrent() == old.WallHp(), "fehlendes Feld = voll");
+    var neg = SaveData.Load("{\"WallDmg\":-5,\"PlayerMode\":true}", new GatewrightParams(), EraParams.B); True(neg.WallDmg == 0, "negativ begrenzt");
+    var e = Wp(); e.WallDmg = 10; e.EndRun(1); True(e.WallDmg == 0, "neuer Lauf voll");
+});
+Test("Mauer HP: Prognose nach der Welle und Gefahr mit Vorschaden", () =>
+{
+    var g = Wp(); Mid(g); double max = g.WallHp(), d = g.DangerNextWave();
+    Near(max * (1 - Math.Min(1, d)), g.WallHpAfterNextWave(), 1e-9, "frisch"); Near(d, g.DangerNextWaveWithDamage(), 0, "ohne Vorschaden gleich");
+    g.WallDmg = 0.3 * max;
+    Near(Math.Max(0, 0.7 * max - d * max), g.WallHpAfterNextWave(), 1e-9, "mit Vorschaden"); Near(d + 0.3, g.DangerNextWaveWithDamage(), 1e-12, "Gefahr plus Vorschaden");
+    g.WallDmg = max; True(g.WallHpAfterNextWave() == 0 && g.DangerNextWaveWithDamage() >= 1, "nie negativ, faellt");
+    var r = Wp(0); r.WallDmg = 50; True(r.DangerNextWaveWithDamage() == r.DangerNextWave() && r.WallHpAfterNextWave() == Math.Max(0, r.WallHp() * (1 - r.DangerNextWave())), "Modus 0 ignoriert Schaden");
+    // Prognose stimmt mit dem echten Ausgang ueberein, wenn die Varianz 1,0 ist
+    var q = Wp(); q.P.VarW = new[] { 1.0 }; Mid(q); q.WallDmg = 0.2 * q.WallHp(); double after = q.WallHpAfterNextWave(); bool falls = q.DangerNextWaveWithDamage() >= 1;
+    True(q.ResolveWave() == !falls, "Fall Prognose"); if (!falls) Near(after, q.WallHpCurrent(), 1e-9, "HP wie Prognose");
+});
+Test("Mauer HP Balance: Bot mit laufenden HP (Modus 2) erfuellt 8/8 Ziele, Set B", () =>
+{
+    var p = new GatewrightParams { WallHpMode = 2 };
+    var a = Simulation.Active(p, EraParams.B); var c = Simulation.Casual(p, EraParams.B); var (r, n) = Goals.Check(a, c);
+    double fa = a.Sum(x => x.Falls) / (double)a.Sum(x => x.Attempts), fc = c.Sum(x => x.Falls) / (double)c.Sum(x => x.Attempts);
+    Console.WriteLine($"  Modus 2: A min=[{string.Join(",", a.Select(x => x.ActMin.ToString("F0")))}] C Tag=[{string.Join(",", c.Select(x => x.Day.ToString("F1")))}] Fall A {fa:F3} C {fc:F3}");
+    True(n == 8, "Ziele: " + string.Join(",", r.Where(k => !k.Value).Select(k => k.Key)));
+});
+
 // ---- Kern Hygiene ----
 Test("Kern Quelltext: kein UnityEngine, System.Text.Json oder DateTime.Now", () =>
 {
