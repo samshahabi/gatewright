@@ -34,7 +34,7 @@ namespace Gatewright.Game
         public const string EraResetTitle = "Wird zurückgesetzt";
         public const string EraResetBody = "Gold, Betriebe, Manager, Verteidigung und Wellen";
 
-        public const string WallHpLabel = "Lebenspunkte nach der nächsten Welle";
+        public const string WallHpLabel = "Lebenspunkte der Mauer";
         public const string WallDangerLabel = "Gefahr der nächsten Welle";
         public const string WallEffectGuard = "Senkt den Schaden an der Mauer";
 

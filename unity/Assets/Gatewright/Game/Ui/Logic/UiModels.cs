@@ -229,9 +229,9 @@ namespace Gatewright.Game
     }
 
     /// <summary>
-    /// Inhalt des Mauer Tabs. Liest nur den GameState. Der Kern fuehrt keine laufenden Lebenspunkte:
-    /// die Mauer hat in jeder Welle volle Lebenspunkte, die Gefahr ist der erwartete Schaden als Anteil davon.
-    /// Angezeigt wird daher, was nach der naechsten Welle voraussichtlich uebrig bleibt.
+    /// Inhalt des Mauer Tabs. Liest nur den GameState. Der Kern fuehrt laufende Lebenspunkte (GameState.WallHpCurrent):
+    /// Wellen ziehen Schaden ab, zwischen den Wellen regeneriert die Mauer langsam. Angezeigt werden die aktuellen HP
+    /// von den maximalen HP. Die Gefahr ist der erwartete Schaden der naechsten Welle als Anteil der maximalen HP.
     /// </summary>
     public sealed class WallPageModel
     {
@@ -240,6 +240,9 @@ namespace Gatewright.Game
         public string Title;
         public string HpLabel;
         public double HpMax;
+        /// <summary>Aktuelle laufende Lebenspunkte aus dem Kern.</summary>
+        public double HpNow;
+        /// <summary>Prognose: aktuelle HP minus erwarteter Schaden der naechsten Welle, mindestens 0.</summary>
         public double HpAfterWave;
         public float HpFill;
         public string HpText;
@@ -283,9 +286,10 @@ namespace Gatewright.Game
             m.DangerFill = DangerLogic.Fill(m.DangerValue);
             m.DangerBand = DangerLogic.Band(m.DangerValue);
             m.DangerText = GameTexts.WallDangerValue(m.DangerValue);
-            m.HpAfterWave = m.HpMax * (1.0 - m.DangerFill);
-            m.HpFill = 1f - m.DangerFill;
-            m.HpText = GameTexts.WallHpValue(m.HpAfterWave, m.HpMax);
+            m.HpNow = g.WallHpCurrent();
+            m.HpAfterWave = Math.Max(0.0, m.HpNow - m.HpMax * m.DangerFill);
+            m.HpFill = m.HpMax > 0 ? (float)Math.Min(1.0, Math.Max(0.0, m.HpNow / m.HpMax)) : 0f;
+            m.HpText = GameTexts.WallHpValue(m.HpNow, m.HpMax);
 
             m.IsBoss = g.Boss(g.Wave);
             m.WaveText = GameTexts.WallWave(g.Wave + 1, m.IsBoss);

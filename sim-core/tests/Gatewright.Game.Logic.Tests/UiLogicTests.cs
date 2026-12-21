@@ -585,12 +585,39 @@ namespace Gatewright.Game.Logic.Tests
                 g.Wave = 9;
                 var m = WallPageModel.Create(g);
                 ok(m.IsBoss && m.WaveText == "Welle 10, Boss", "Boss " + m.WaveText);
-                ok(m.DangerValue >= 1.0 && m.DangerText.EndsWith(", Mauer fällt") && m.HpAfterWave == 0.0 && m.HpFill == 0f, "Boss ohne Verteidigung");
+                // Laufende HP: der Balken zeigt die aktuellen HP (frisch voll), die Prognose nach der Welle bleibt 0.
+                ok(m.DangerValue >= 1.0 && m.DangerText.EndsWith(", Mauer fällt") && m.HpAfterWave == 0.0 && m.HpFill == 1f, "Boss ohne Verteidigung");
                 ok(m.DangerBand == DangerBand.High, "rot");
                 var safe = NewState();
                 safe.Lt = 60;
                 var s = WallPageModel.Create(safe);
                 ok(s.DangerValue == 0.0 && s.HpAfterWave == s.HpMax && s.DangerText == "0%", "sicher " + s.DangerText);
+            });
+            test("UI Modell: Mauer Tab zeigt laufende HP aus dem Kern", () =>
+            {
+                var g = NewState();
+                var m = WallPageModel.Create(g);
+                ok(m.HpNow == 150.0 && m.HpFill == 1f && m.HpText == "150 von 150", "frisch voll " + m.HpText);
+                g.WallDmg = 60;
+                m = WallPageModel.Create(g);
+                ok(m.HpNow == 90.0 && m.HpNow == g.WallHpCurrent(), "HP jetzt " + m.HpNow);
+                ok(m.HpText == "90 von 150", "Text " + m.HpText);
+                ok(Near(m.HpFill, 0.6f, 1e-6f), "Fuellung " + m.HpFill);
+                ok(Math.Abs(m.HpAfterWave - Math.Max(0.0, 90.0 - 150.0 * m.DangerFill)) < 1e-9, "Prognose von aktuellen HP");
+                g.WallDmg = 1e9;
+                m = WallPageModel.Create(g);
+                ok(m.HpNow == 0.0 && m.HpFill == 0f && m.HpAfterWave == 0.0, "nie negativ");
+                // Modell aendert den Zustand nicht
+                ok(g.WallDmg == 1e9, "Zustand unveraendert");
+                // Referenz Modus: keine laufenden HP, immer voll
+                var r = NewState(); r.P = new GatewrightParams { WallHpMode = 0 }; r.WallDmg = 60;
+                ok(WallPageModel.Create(r).HpNow == 150.0, "Modus 0 voll");
+            });
+            test("HUD: Mauer HP zeigt aktuell von maximal", () =>
+            {
+                var g = NewState(); g.WallDmg = 30;
+                var h = ViewModelBuilder.Build(g, 0);
+                ok(h.WallText == "Mauer HP 120/150", "HUD " + h.WallText);
             });
             test("UI Modell: Mauer Tab robust bei null", () =>
             {
