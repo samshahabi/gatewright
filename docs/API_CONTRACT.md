@@ -29,7 +29,7 @@ public double WallHpNow();                   // = WallHp()
 public double DangerNextWave();              // Danger(Wave, Row, 1.0) ohne Varianz, nur Anzeige (0..1+)
 public double IncomePerSecond();             // = Income() (aktiv, mit Mauerfall Malus)
 public double BaseIncome(bool mo = false);    // Income ohne Mauerfall Malus (Income nutzt es)
-public double AdGoldReward();                 // Gold gegen Werbung: BaseIncome() * AdGoldMinutes * 60, aendert nichts
+public double AdGoldReward();                 // Gold gegen Werbung: BaseIncome(true) * AdGoldMinutes * 60 (nur Betriebe mit Manager), aendert nichts
 public double GrantGiftGold(double amount);   // nur Gold, nicht EarnA/EarnO (Siegel unveraendert), gibt Betrag zurueck
 public enum DefenseKind { Wall = 0, Turret = 1, Guard = 2 }   // Anzeige: Mauer, Türme, Garde
 ```
@@ -94,7 +94,7 @@ public interface IRewardedAds { bool IsReady(string placement); void Show(string
 public interface IInterstitialAds { bool IsReady(string placement); void Show(string placement, Action<AdResult> onDone); } // Pflichtwerbung, gleicher Vertrag
 public static class AdPlacements { OfflineDouble = "offline_double_ad"; WelcomeGold = "welcome_gold"; InterstitialBreak = "interstitial_break"; }
 public static class ProductIds { AdsFree = "adsfree", InstantRewards = "instant_rewards", StarterPack = "starter_pack", SupporterPack = "supporter_pack"; LegacyNoAds = "no_ads"; }
-public enum RewardMode { Ad, Instant, Hidden }   // AdRewardRules.Mode(Entitlements)
+public enum RewardMode { Ad, Instant }   // AdRewardRules.Mode(Entitlements), Instant nur mit instant_rewards
 public enum ProductStatus { Unavailable, Available, Owned, Pending }
 public enum PurchaseResult { Purchased, Cancelled, Failed, Pending }
 public sealed class ProductInfo { string Id; ProductStatus Status; string PriceText; } // PriceText nur vom Dienst, sonst null
@@ -106,27 +106,27 @@ public interface IPurchases { bool IsReady { get; } ProductInfo GetProduct(strin
 ### Produkte (Entscheidung Sam, 21.12.2026)
 | Id | Shop Titel | Wirkung |
 |---|---|---|
-| `adsfree` | Adsfree | Keine Pflichtwerbung, Werbeknöpfe ausgeblendet |
+| `adsfree` | Adsfree | Keine Pflichtwerbung, freiwillige Werbeknöpfe bleiben (mit Werbung) |
 | `instant_rewards` | Werbebelohnungen sofort | Werbe Belohnungen per Klick ohne Werbung |
 | `starter_pack` | Startpaket | Inhalt offen |
 | `supporter_pack` | Unterstützerpaket | Inhalt offen |
 
 - `entitlements.json` (`{"Version":1,"Owned":["adsfree"]}`): Die alte Id `no_ads` gilt beim Lesen und Gutschreiben als `adsfree` (`ProductIds.Normalize`). Fehlt die Datei, gibt es keine Berechtigungen.
 - Shop Reihenfolge: Adsfree, Werbebelohnungen sofort, Offline Zeit verdoppeln (Rewarded), Startpaket, Unterstützerpaket (`UiLayoutCalc.ShopMaxEntries = 5`). Texte ohne Preis, der Preis kommt nur vom Dienst (`PriceText`).
-- Matrix (`AdRewardRules`):
+- Matrix (`AdRewardRules`, Entscheidung Sam 21.12.2026: Adsfree entfernt nur die Pflichtwerbung):
 
 | Pakete | Werbeknöpfe | Knopftext | Pflichtwerbung |
 |---|---|---|---|
 | keins | sichtbar, Werbung ansehen | "Ansehen", "Länger sammeln, Werbung ansehen", "+X Gold, Werbung ansehen" | ja, nach Regeln |
-| nur adsfree | ausgeblendet, keine Belohnung | | nein |
+| nur adsfree | sichtbar, Werbung ansehen | wie keins | nein |
 | nur instant_rewards | sichtbar, sofort ohne Werbung | "Sofort abholen", "Länger sammeln, sofort abholen", "+X Gold, sofort abholen" | ja, nach Regeln |
 | beide | sichtbar, sofort ohne Werbung | wie oben | nein |
 
-- `EntitledRewardedAds` legt die Pakete vor den Rewarded Dienst: Instant meldet sofort `Completed` (auch ohne SDK), Hidden ist nie bereit, sonst der echte Dienst. Nach einer echten Werbung (nicht Failed) meldet er das an die Interstitial Policy (Abstand).
+- `EntitledRewardedAds` legt die Pakete vor den Rewarded Dienst: Instant meldet sofort `Completed` (auch ohne SDK), sonst der echte Dienst (auch mit adsfree). Nach einer echten Werbung (nicht Failed) meldet er das an die Interstitial Policy (Abstand).
 
 ### Freiwillige Werbung (Rewarded)
 - `OfflineAdController` ("Offline Zeit verdoppeln" = Obergrenze `OffCapH` 4 h auf `AdCapH` 8 h): Beim Laden rechnet `SaveService` mit `adBoost = false`. Nach `Completed` rechnet der Controller `min(HoursReal, AdCapH) - HoursCredited` Stunden mit `GameState.Offline(h, true)` nach, `OffWaveCap` gilt für die ganze Abwesenheit. Nie bei Skipped oder Failed. Nach Gutschrift sofort `saveNow`.
-- `WelcomeGoldController` (Platzierung `welcome_gold`, "Gold gegen Werbung"): Angebot nur nach echter Abwesenheit ab `GatewrightParams.AdGoldMinAwayH` (0,5 h), nie bei zurückgestellter Uhr. Betrag `GameState.AdGoldReward()` = `BaseIncome() * AdGoldMinutes * 60` (30 min Einkommen ohne Abzug durch Mauerfall), beim Angebot festgelegt und genau so gebucht. Gutschrift über `GameState.GrantGiftGold`: nur `Gold`, nicht `EarnA`/`EarnO`, ändert also die Siegel nicht. Höchstens einmal pro Willkommen Fenster (`Dismiss` bei "Einsammeln"), nach Completed sofort `saveNow`.
+- `WelcomeGoldController` (Platzierung `welcome_gold`, "Gold gegen Werbung"): Angebot nur nach echter Abwesenheit ab `GatewrightParams.AdGoldMinAwayH` (0,5 h), nie bei zurückgestellter Uhr. Betrag `GameState.AdGoldReward()` = `BaseIncome(true) * AdGoldMinutes * 60` (30 min Einkommen nur der Betriebe mit Manager wie offline, ohne Abzug durch Mauerfall; Entscheidung Sam 21.12.2026). Ist der Betrag 0 (kein Manager), gibt es kein Angebot. Er wird beim Angebot festgelegt und genau so gebucht. Gutschrift über `GameState.GrantGiftGold`: nur `Gold`, nicht `EarnA`/`EarnO`, ändert also die Siegel nicht. Höchstens einmal pro Willkommen Fenster (`Dismiss` bei "Einsammeln"), nach Completed sofort `saveNow`.
 - `Invalidate()` an beiden Controllern: `GameRunner.ResetGame` und `DoEraReset` rufen `MonetizationRuntime.InvalidateOffers()`. Ein Generationszähler sorgt dafür, dass eine gerade laufende Werbung danach nichts mehr bucht.
 - Willkommen Fenster: Einsammeln, darunter Gold Knopf (falls Angebot), darunter "Länger sammeln" (falls Maximum erreicht). `WelcomeSheetModel.WithAd(canShow, showing, mode)`, `WithGold(...)`, `AfterAd`, `AfterGold`, Layout `UiModalLayout.Welcome(..., adVisible, goldVisible)`.
 

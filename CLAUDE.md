@@ -13,7 +13,7 @@ Idle Spiel (Tycoon plus Mauer Defense), Unity 2D, iOS, Solo Entwickler. Arbeitst
 - Offline läuft nur Produktion, nie Totalverlust. Offline Cap 4 h, mit Rewarded Ad oder Paket "Werbebelohnungen sofort" 8 h (Entscheidung Sam, 21.12.2026).
 - Rewarded Ads immer freiwillig, nie für Premium Währung. Gold gegen Werbung nur nach längerer Abwesenheit.
 - Pflichtwerbung (Interstitial) nur in Intervallen an natürlichen Pausen, nie mitten in einer Aktion und nicht in der ersten Sitzung. Intervalle als Parameter. Kein Banner.
-- Paket "Adsfree" entfernt jede Pflichtwerbung und blendet Werbeknöpfe aus. Paket "Werbebelohnungen sofort" schreibt Werbe Belohnungen per Klick ohne Werbung gut.
+- Paket "Adsfree" entfernt jede Pflichtwerbung, freiwillige Werbeknöpfe bleiben. Paket "Werbebelohnungen sofort" schreibt Werbe Belohnungen per Klick ohne Werbung gut.
 - Nach 3 Mauerfällen in Folge Rückzug um 3 Wellen.
 
 ## Qualität
