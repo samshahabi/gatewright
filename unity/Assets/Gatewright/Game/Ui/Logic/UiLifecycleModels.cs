@@ -12,6 +12,7 @@ namespace Gatewright.Game
         public const string WelcomeWaves = "Wellen";
         public const string WelcomeCollect = "Einsammeln";
         public const string WelcomeAdLonger = "Länger sammeln, Werbung ansehen";
+        public const string WelcomeAdShowing = "Werbung läuft";
 
         public const string SettingsTitle = "Einstellungen";
         public const string SettingsSound = "Ton";
@@ -51,7 +52,8 @@ namespace Gatewright.Game
 
     /// <summary>
     /// Willkommen Fenster der neuen Oberflaeche. Baut auf WelcomeModel auf (Titel und Hinweis kommen von dort).
-    /// Der Werbe Knopf ist nur ein Platzhalter: sichtbar wenn das Maximum erreicht wurde und Werbung mehr bringen wuerde, nie aktiv.
+    /// Werbe Knopf "Länger sammeln": sichtbar nur, wenn das Maximum erreicht wurde und Werbung mehr bringt.
+    /// Aktiv nur mit bereitem Dienst (WithAd, Quelle OfflineAdController). Nach Completed zeigt AfterAd die neuen Werte.
     /// </summary>
     public sealed class WelcomeSheetModel
     {
@@ -62,16 +64,52 @@ namespace Gatewright.Game
         public string CollectText = GameTexts.WelcomeCollect;
         public string AdText = GameTexts.WelcomeAdLonger;
         public bool AdVisible;
-        /// <summary>Platzhalter: immer false, bis die Monetarisierungs Schnittstelle angeschlossen ist.</summary>
+        /// <summary>Knopf aktiv. Create setzt false, WithAd schaltet ihn mit bereitem Dienst ein.</summary>
         public bool AdEnabled;
         /// <summary>Stunden, die eine freiwillige Werbung zusaetzlich anrechnen wuerde (0 wenn keine).</summary>
         public double AdExtraHours;
+
+        // Eingaben von Create, damit AfterAd das Fenster mit den neuen Werten neu bauen kann.
+        double inReal, inCredited, inGold, inCap, inAdCap;
+        int inWaves;
+        bool inCapped, inClockBack, inManager;
+
+        /// <summary>
+        /// Knopf Zustand aus dem OfflineAdController: aktiv nur wenn sichtbar, Dienst bereit (canShow) und keine Werbung laeuft.
+        /// Waehrend die Werbung laeuft, steht "Werbung läuft" auf dem gesperrten Knopf.
+        /// </summary>
+        public WelcomeSheetModel WithAd(bool canShow, bool showing)
+        {
+            AdEnabled = AdVisible && canShow && !showing;
+            AdText = AdVisible && showing ? GameTexts.WelcomeAdShowing : GameTexts.WelcomeAdLonger;
+            return this;
+        }
+
+        /// <summary>
+        /// Neues Modell nach einer verbuchten Werbung (OfflineAdOutcome.Applied): Angerechnet, Gold und Wellen enthalten
+        /// den Nachschlag, die Obergrenze ist jetzt adCapHours, der Werbe Knopf verschwindet.
+        /// </summary>
+        public WelcomeSheetModel AfterAd(double hoursExtra, double goldEarned, int wavesAdvanced)
+        {
+            if (inClockBack || !(hoursExtra > 0)) return this;
+            double credited = inCredited + hoursExtra;
+            bool stillCapped = inReal > credited + 1e-9;
+            int waves = inWaves + (wavesAdvanced > 0 ? wavesAdvanced : 0);
+            double gold = inGold + (goldEarned > 0 ? goldEarned : 0);
+            WelcomeSheetModel m = Create(inReal, credited, gold, waves, stillCapped, false, inAdCap, inAdCap, inManager);
+            m.AdVisible = false;
+            m.AdEnabled = false;
+            m.AdExtraHours = 0;
+            return m;
+        }
 
         public static WelcomeSheetModel Create(double hoursReal, double hoursCredited, double gold, int waves, bool capped,
             bool clockWentBackwards, double capHours, double adCapHours, bool hasManager)
         {
             WelcomeModel w = WelcomeModel.Create(hoursReal, hoursCredited, gold, waves, capped, clockWentBackwards, capHours, hasManager);
             var m = new WelcomeSheetModel();
+            m.inReal = hoursReal; m.inCredited = hoursCredited; m.inGold = gold; m.inWaves = waves;
+            m.inCapped = capped; m.inClockBack = clockWentBackwards; m.inCap = capHours; m.inAdCap = adCapHours; m.inManager = hasManager;
             m.Title = w.Title;
             if (clockWentBackwards)
             {

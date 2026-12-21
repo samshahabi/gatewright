@@ -147,6 +147,54 @@ namespace Gatewright.Game.Logic.Tests
                 }
             });
 
+            test("Willkommen: Werbe Knopf ueber OfflineAdController", () =>
+            {
+                var m = WelcomeSheetModel.Create(5.5, 4, 12345, 7, true, false, 4, 8, true);
+                ok(m.AdVisible && !m.AdEnabled, "ohne Dienst sichtbar, aus");
+                m.WithAd(true, false);
+                ok(m.AdEnabled && m.AdText == "Länger sammeln, Werbung ansehen", "bereit: an");
+                m.WithAd(false, true);
+                ok(!m.AdEnabled && m.AdText == "Werbung läuft", "laeuft: aus");
+                m.WithAd(true, false);
+                var small = WelcomeSheetModel.Create(2, 2, 100, 0, false, false, 4, 8, true).WithAd(true, false);
+                ok(!small.AdVisible && !small.AdEnabled, "ohne Maximum nie sichtbar, auch mit Dienst");
+                var full = WelcomeSheetModel.Create(9, 4, 100, 0, true, false, 8, 8, true).WithAd(true, false);
+                ok(!full.AdVisible && !full.AdEnabled, "Werbung bringt nichts: unsichtbar");
+
+                var after = m.AfterAd(1.5, 5000, 2);
+                ok(!after.AdVisible && !after.AdEnabled && after.AdExtraHours == 0, "danach kein Knopf");
+                ok(after.Lines[1].Value == "5,5 Std.", "Angerechnet jetzt " + after.Lines[1].Value);
+                ok(after.Lines[2].Value == "+17,3K", "Gold mit Nachschlag " + after.Lines[2].Value);
+                ok(after.Lines[3].Value == "+9", "Wellen mit Nachschlag " + after.Lines[3].Value);
+                ok(after.Notice == "", "alles angerechnet, kein Maximum Hinweis: " + after.Notice);
+                var big = WelcomeSheetModel.Create(20, 4, 1, 0, true, false, 4, 8, true).AfterAd(4, 10, 0);
+                ok(big.Lines[1].Value == "8 Std." && big.Notice.StartsWith("Maximum erreicht") && big.Notice.Contains("8"), "weiter am Maximum: " + big.Notice);
+                ok(m.AfterAd(0, 10, 1) == m, "ohne Stunden unveraendert");
+
+                // Mit echtem Controller: Completed liefert die Werte fuer AfterAd.
+                var g = new GameState(new GatewrightParams(), new EraParams()) { PlayerMode = true };
+                g.Own = new[] { 60, 40, 20, 5, 0 }; g.Mgr = new[] { true, true, true, false, false };
+                g.Lw = 12; g.Lt = 12; g.Lg = 6;
+                string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "gatewright-welcome-" + Guid.NewGuid().ToString("N"));
+                System.IO.Directory.CreateDirectory(dir);
+                SaveService.Save(dir, g, T0);
+                OfflineReport r;
+                var g2 = SaveService.LoadOrNew(dir, new GatewrightParams(), new EraParams(), T0.AddHours(10), false, out r);
+                System.IO.Directory.Delete(dir, true);
+                int saves = 0;
+                var ads = new FakeRewardedAds();
+                var c = new OfflineAdController(() => g2, ads, () => saves++);
+                c.OnOfflineReport(r);
+                var w = WelcomeSheetModel.Create(r.HoursReal, r.HoursCredited, r.GoldEarned, r.WavesAdvanced, r.Capped, r.ClockWentBackwards,
+                    g2.P.OffCapH, g2.P.AdCapH, true).WithAd(c.CanShow, c.IsShowing);
+                ok(w.AdVisible && w.AdEnabled && Math.Abs(w.AdExtraHours - c.ExtraHours) < 1e-9, "Modell und Controller einig");
+                OfflineAdOutcome o = null;
+                ok(c.Request(x => o = x) && o.Applied && saves == 1, "Werbung verbucht und gespeichert");
+                var w2 = w.AfterAd(o.HoursExtra, o.GoldEarned, o.WavesAdvanced).WithAd(c.CanShow, c.IsShowing);
+                ok(!w2.AdVisible && !w2.AdEnabled, "Knopf weg");
+                ok(w2.Lines[1].Value == NumberFormat.Hours(r.HoursCredited + o.HoursExtra), "Angerechnet aktualisiert");
+            });
+
             test("Zuruecksetzen: doppelte Bestaetigung", () =>
             {
                 const float wait = ResetConfirmFlow.StepLockSeconds + 0.01f;

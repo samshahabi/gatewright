@@ -48,6 +48,7 @@ namespace Gatewright.Game
             settings.Layout(w, h);
             settings.Tick(Time.unscaledDeltaTime);
             welcome.Layout(w, h);
+            welcome.Tick();
             OfflineReport r = source.TakeWelcomeReport();
             if (r != null) ShowWelcome(r, w, h);
         }

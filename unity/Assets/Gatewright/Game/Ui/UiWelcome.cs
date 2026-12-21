@@ -5,7 +5,9 @@ namespace Gatewright.Game
 {
     /// <summary>
     /// Willkommen Fenster der neuen Oberflaeche nach einer Abwesenheit (Modell: WelcomeSheetModel).
-    /// "Einsammeln" schliesst das Fenster (die Gutschrift ist schon verbucht). Der Werbe Knopf ist ein deaktivierter Platzhalter.
+    /// "Einsammeln" schliesst das Fenster (die Gutschrift ist schon verbucht). "Länger sammeln, Werbung ansehen" laeuft ueber
+    /// MonetizationRuntime.OfflineAd (OfflineAdController): sichtbar nur bei erreichtem Maximum mit Mehrwert, aktiv mit bereitem
+    /// Dienst, nach Completed zeigt das Fenster die neuen Werte (WelcomeSheetModel.AfterAd). Gespeichert wird im Controller.
     /// </summary>
     internal sealed class UiWelcome
     {
@@ -21,6 +23,8 @@ namespace Gatewright.Game
         UiSkinButton collect, ad;
         WelcomeSheetModel model;
         float lastW = -1f, lastH = -1f;
+        bool lastAdEnabled;
+        string lastAdText;
 
         public UiWelcome(UiArt art, IHaptics haptics)
         {
@@ -44,10 +48,10 @@ namespace Gatewright.Game
             collect = new UiSkinButton("Collect", card, art, UiButtonKind.Gold, UiButtonText.Single, 48, 48, 32);
             collect.SetContent(GameTexts.WelcomeCollect, "");
             collect.Button.onClick.AddListener(OnCollect);
-            // Platzhalter: kein Listener. Die Monetarisierung schliesst ihn spaeter an.
             ad = new UiSkinButton("AdLonger", card, art, UiButtonKind.Neutral, UiButtonText.Single, 38, 38, 32);
             ad.SetContent(GameTexts.WelcomeAdLonger, "");
             ad.SetEnabled(false);
+            ad.Button.onClick.AddListener(OnAd);
             overlay.SetActive(false);
         }
 
@@ -55,6 +59,7 @@ namespace Gatewright.Game
         {
             if (overlay == null || m == null) return;
             model = m;
+            ApplyAdState();
             UiModalKit.SetText(title, m.Title);
             for (int i = 0; i < MaxLines; i++)
             {
@@ -71,6 +76,8 @@ namespace Gatewright.Game
             ad.SetContent(m.AdText, "");
             ad.SetEnabled(m.AdEnabled);
             ad.SetVisible(m.AdVisible);
+            lastAdEnabled = m.AdEnabled;
+            lastAdText = m.AdText;
             lastW = -1f;
             Layout(canvasW, canvasH);
             overlay.SetActive(true);
@@ -101,6 +108,46 @@ namespace Gatewright.Game
             UiModalKit.Place(notice.rectTransform, r.Notice);
             UiModalKit.Place(collect.Root, r.Collect);
             UiModalKit.Place(ad.Root, r.Ad);
+        }
+
+        /// <summary>Knopf Zustand aus dem Controller ins Modell uebernehmen.</summary>
+        void ApplyAdState()
+        {
+            if (model == null) return;
+            OfflineAdController c = MonetizationRuntime.OfflineAd;
+            model.WithAd(c != null && c.CanShow, c != null && c.IsShowing);
+        }
+
+        /// <summary>Jeden Frame: Dienst kann spaeter bereit werden, waehrend der Werbung ist der Knopf gesperrt.</summary>
+        public void Tick()
+        {
+            if (!Visible || model == null || !model.AdVisible) return;
+            ApplyAdState();
+            if (model.AdEnabled == lastAdEnabled && model.AdText == lastAdText) return;
+            lastAdEnabled = model.AdEnabled;
+            lastAdText = model.AdText;
+            ad.SetContent(model.AdText, "");
+            ad.SetEnabled(model.AdEnabled);
+        }
+
+        void OnAd()
+        {
+            OfflineAdController c = MonetizationRuntime.OfflineAd;
+            if (c == null || model == null || !model.AdVisible) return;
+            bool started = c.Request(delegate (OfflineAdOutcome o)
+            {
+                if (model == null) return;
+                if (o != null && o.Applied)
+                {
+                    WelcomeSheetModel next = model.AfterAd(o.HoursExtra, o.GoldEarned, o.WavesAdvanced);
+                    if (Visible) Show(next, lastW > 0f ? lastW : 0f, lastH > 0f ? lastH : 0f);
+                    else model = next;
+                    if (haptics != null) haptics.Tap();
+                    return;
+                }
+                if (Visible) Tick();
+            });
+            if (started) Tick();
         }
 
         void OnCollect()
