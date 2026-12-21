@@ -53,7 +53,8 @@ namespace UnityEngine
     public static class Resources { public static T GetBuiltinResource<T>(string p) where T : Object => null; public static T Load<T>(string p) where T : Object => null; }
     public static class Screen { public static int width, height; public static Rect safeArea; }
     public static class Time { public static float unscaledDeltaTime, unscaledTime; }
-    public static class Application { public static string persistentDataPath; }
+    public static class Application { public static string persistentDataPath; public static string version; }
+    public static class Handheld { public static void Vibrate() { } }
     public static class Debug { public static void LogWarning(object o) { } }
     public class RectOffset { public RectOffset(int l, int r, int t, int b) { } }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }

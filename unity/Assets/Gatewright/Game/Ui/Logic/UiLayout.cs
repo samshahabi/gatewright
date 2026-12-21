@@ -150,6 +150,8 @@ namespace Gatewright.Game
         public UiRect Gold;
         public UiRect Income;
         public UiRect Wave;
+        /// <summary>Zahnrad fuer die Einstellungen, ganz rechts.</summary>
+        public UiRect Gear;
     }
 
     public sealed class UiEraRects
@@ -309,7 +311,8 @@ namespace Gatewright.Game
             float goldX = m + 60f + 16f;
             r.Gold = new UiRect(goldX, 0f, 0.42f * w - goldX, h);
             r.Income = new UiRect(0.44f * w, 0f, 0.24f * w, h);
-            r.Wave = new UiRect(0.70f * w, 0f, w - m - 0.70f * w, h);
+            r.Gear = new UiRect(w - m - UiModalLayout.GearSize, (h - UiModalLayout.GearSize) * 0.5f, UiModalLayout.GearSize, UiModalLayout.GearSize);
+            r.Wave = new UiRect(0.70f * w, 0f, r.Gear.X - 16f - 0.70f * w, h);
             return r;
         }
 

@@ -181,7 +181,7 @@ namespace Gatewright.Game.Logic.Tests
                 {
                     var t = UiLayoutCalc.TopBar(w);
                     var bar = new UiRect(0f, 0f, w, UiMetrics.TopBarH);
-                    UiRect[] parts = { t.Coin, t.Gold, t.Income, t.Wave };
+                    UiRect[] parts = { t.Coin, t.Gold, t.Income, t.Wave, t.Gear };
                     foreach (var p in parts) ok(bar.Contains(p), "in der Leiste w=" + w);
                     for (int a = 0; a < parts.Length; a++)
                         for (int b = a + 1; b < parts.Length; b++)

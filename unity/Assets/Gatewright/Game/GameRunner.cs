@@ -13,7 +13,6 @@ namespace Gatewright.Game
     {
         public static GameRunner Instance { get; private set; }
 
-        const double SaveIntervalSeconds = 20.0;
         const float RefreshSeconds = 0.1f;
         static readonly double[] SpeedFactors = { 1.0, 10.0, 60.0 };
 
@@ -23,14 +22,14 @@ namespace Gatewright.Game
         string _dir;
 
         readonly TickAccumulator _acc = new TickAccumulator(TickAccumulator.DefaultMaxTicksPerFrame);
-        readonly IntervalTimer _saveTimer = new IntervalTimer(SaveIntervalSeconds);
-        readonly ReturnTracker _return = new ReturnTracker();
+        // Speichern bei Verlassen, periodisch (Intervall als Parameter) und Beenden; Gutschrift bei Rueckkehr (AppLifecycle.cs).
+        readonly AppLifecycle _life = new AppLifecycle(AppLifecycle.DefaultSaveIntervalSeconds);
+        OfflineReport _pendingWelcome;
 
         GameView _view;
         int _speedIndex;
         float _refreshT;
         bool _dirty = true;
-        bool _quitSaved;
 
         /// <summary>Aktueller Spielzustand (nur lesen). Fuer die neue Oberflaeche unter Game/Ui.</summary>
         public GameState State { get { return _g; } }
@@ -105,7 +104,7 @@ namespace Gatewright.Game
             }
             try
             {
-                SaveService.Save(_dir, _g, DateTime.UtcNow);
+                if (!SaveService.Save(_dir, _g, DateTime.UtcNow)) Debug.LogWarning("Speichern fehlgeschlagen.");
             }
             catch (Exception ex)
             {
@@ -124,58 +123,72 @@ namespace Gatewright.Game
             {
                 return;
             }
+            _pendingWelcome = report;
             WelcomeModel m = WelcomeModel.Create(report.HoursReal, report.HoursCredited, report.GoldEarned,
                 report.WavesAdvanced, report.Capped, report.ClockWentBackwards, _p.OffCapH, Array.Exists(_g.Mgr, delegate (bool x) { return x; }));
             _view.ShowWelcome(m);
         }
 
-        /// <summary>
-        /// Rueckkehr in die App: Beim Verlassen wurde gespeichert. Hier wird der Stand neu ueber
-        /// SaveService.LoadOrNew eingelesen, das die Abwesenheit als Offline Zeit verrechnet.
-        /// </summary>
-        void ReloadAfterReturn()
+        /// <summary>Fuer die neue Oberflaeche: Bericht der letzten Abwesenheit, einmal abholbar (null wenn keiner).</summary>
+        public OfflineReport TakeWelcomeReport()
         {
-            OfflineReport report = null;
-            _g = LoadState(out report);
+            OfflineReport r = _pendingWelcome;
+            _pendingWelcome = null;
+            return r;
+        }
+
+        static long NowMs()
+        {
+            return OfflineClock.ToUnixMs(DateTime.UtcNow);
+        }
+
+        void OnLeave()
+        {
+            if (_g != null && _life.Leave(NowMs())) SaveNow();
+        }
+
+        /// <summary>
+        /// Rueckkehr in die App: Die Abwesenheit wird im Speicher angerechnet (kein Neuladen, kein Verlust wenn das
+        /// Speichern beim Verlassen scheiterte). Live gespielte Zeit zaehlt nicht doppelt, Uhr zurueck gibt nichts.
+        /// </summary>
+        void OnReturn()
+        {
+            long since;
+            if (_g == null || !_life.Return(NowMs(), out since)) return;
+            OfflineReport report = SaveService.ApplyOfflineSince(_g, since, _p, DateTime.UtcNow, false);
             _acc.Reset();
-            _saveTimer.Reset();
             _view.ResetTracking(_g);
             _dirty = true;
+            SaveNow();
             ShowWelcomeIfNeeded(report);
         }
 
         void OnApplicationPause(bool paused)
         {
-            if (_g == null) return;
-            if (paused)
-            {
-                SaveNow();
-                _return.Leave();
-            }
-            else if (_return.Return())
-            {
-                ReloadAfterReturn();
-            }
+            if (paused) OnLeave(); else OnReturn();
         }
 
         void OnApplicationFocus(bool hasFocus)
         {
-            if (_g == null) return;
-            if (!hasFocus)
-            {
-                SaveNow();
-                _return.Leave();
-            }
-            else if (_return.Return())
-            {
-                ReloadAfterReturn();
-            }
+            if (!hasFocus) OnLeave(); else OnReturn();
         }
 
         void OnApplicationQuit()
         {
-            if (_quitSaved) return;
-            _quitSaved = true;
+            if (_life.Quit()) SaveNow();
+        }
+
+        /// <summary>Loescht den Spielstand (Hauptdatei und Backup) und startet ein neues Spiel. Einstellungen bleiben.</summary>
+        public void ResetGame()
+        {
+            if (!SaveService.Delete(_dir)) Debug.LogWarning("Loeschen des Spielstands fehlgeschlagen.");
+            _g = new GameState(_p, _e);
+            _g.PlayerMode = true;
+            _pendingWelcome = null;
+            _acc.Reset();
+            _life.ResetTimer();
+            _view.ResetTracking(_g);
+            _dirty = true;
             SaveNow();
         }
 
@@ -192,7 +205,7 @@ namespace Gatewright.Game
                 _g.Tick();
             }
 
-            if (_saveTimer.Add(dt))
+            if (_life.Frame(dt))
             {
                 SaveNow();
             }
@@ -247,7 +260,7 @@ namespace Gatewright.Game
             // Genau ein Reset, nur mit CanPrestige, Speichern direkt danach (EraResetAction).
             int gain = EraResetAction.TryReset(_g, ViewModelBuilder.RunDays(_g), SaveNow);
             if (gain < 0) return;
-            _saveTimer.Reset();
+            _life.ResetTimer();
             _view.ResetTracking(_g);
             _view.ShowBanner(GameTexts.PrestigeDoneBanner(gain), UiKit.ColPrestige);
             _dirty = true;

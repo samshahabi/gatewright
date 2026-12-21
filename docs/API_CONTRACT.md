@@ -64,6 +64,8 @@ public sealed class OfflineReport {
 public static class SaveService {
   public static GameState LoadOrNew(string dir, GatewrightParams p, EraParams e, DateTime utcNow, bool adBoost, out OfflineReport report); // report == null bei neuem Spiel
   public static bool Save(string dir, GameState g, DateTime utcNow);  // false bei Schreibfehler, wirft nicht   // atomar (Temp Datei, dann ersetzen), behält eine .bak Datei
+  public static bool Delete(string dir);  // löscht save.json, .bak und .tmp, andere Dateien (settings.json) bleiben; false bei IO Fehler
+  public static OfflineReport ApplyOfflineSince(GameState g, long sinceUtcMs, GatewrightParams p, DateTime utcNow, bool adBoost); // Gutschrift im Speicher bei Rückkehr aus dem Hintergrund, gleiche Regeln wie LoadOrNew
 }
 ```
 Dateiname `save.json` im Ordner `dir`, Umschlag mit `Version`, `SavedAtUtcMs`, `State` (der JSON String von `SaveData.Save`). Bei defekter Hauptdatei wird `.bak` versucht, dann neues Spiel. `LoadOrNew` setzt `PlayerMode = true` für ein neues Spiel.
@@ -71,7 +73,8 @@ Dateiname `save.json` im Ordner `dir`, Umschlag mit `Version`, `SavedAtUtcMs`, `
 ## Von der Oberfläche erwartete Nutzung (Agent B)
 - Startet automatisch per `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]`, baut die gesamte Oberfläche per Code (uGUI Canvas, Hochformat, Safe Area), braucht keine Szenenänderung.
 - Spielschleife: sammelt `Time.unscaledDeltaTime`, ruft `GameState.Tick()` je volle Sekunde. Debug Zeitfaktor (x1, x10, x60) über einen kleinen Knopf, nur in Development Builds und im Editor sichtbar.
-- Beim Start `SaveService.LoadOrNew(Application.persistentDataPath, ...)`, speichert alle 20 s, bei `OnApplicationPause(true)`, `OnApplicationFocus(false)` und `OnApplicationQuit`.
+- Beim Start `SaveService.LoadOrNew(Application.persistentDataPath, ...)`, speichert alle 20 s (`AppLifecycle`, Intervall als Parameter), einmal beim Verlassen (`OnApplicationPause(true)` oder `OnApplicationFocus(false)`) und bei `OnApplicationQuit`. Rückkehr: Gutschrift im Speicher über `SaveService.ApplyOfflineSince` ab Verlassen plus live gespielter Zeit, genau einmal, danach speichern.
+- Einstellungen (Ton, Vibration) in eigener Datei `settings.json` (`GameSettings`, fehlendes Feld = Standard). Spielstand zurücksetzen löscht nur den Spielstand.
 - Zeigt: Gold und Einkommen je Sekunde, fünf Betriebe (Stufe, Kosten, Kaufen, Manager kaufen), Verteidigung (Mauer, Türme, Garde mit Stufe, Kosten, Kaufen), Welle mit Fortschrittsbalken und Gefahr der nächsten Welle, Ära, Mauerfall Meldung (kurz einblenden, wenn `Falls` steigt), Willkommen zurück Fenster nach Offline mit `OfflineReport`, Prestige Bereich (Siegel, Gewinn bei Reset, Knopf nur wenn `CanPrestige()`), kleines Hilfe Etikett.
 - Texte Deutsch, knapp, keine Gedankenstriche. Zahlen kurz formatieren (1,2K, 3,4M, 5,6B und so weiter bis Dezillion Stil Abkürzungen, mit Kultur unabhängiger Formatierung).
 

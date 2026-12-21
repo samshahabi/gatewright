@@ -191,6 +191,48 @@ namespace Gatewright.Core.Tests
                 assertTrue(!SaveEnvelope.TryParse("{\"Version\":1,\"SavedAtUtcMs\":1,\"State\":\"abc", out back), "abgeschnitten");
             });
 
+            test("Persistenz: Gutschrift im Speicher wie beim Laden", () => WithDir(d =>
+            {
+                var g = Prepared(); SaveService.Save(d, g, T0);
+                OfflineReport rl; var h = Load(d, T0.AddHours(2), false, out rl);
+                var m = Prepared();
+                var rm = SaveService.ApplyOfflineSince(m, OfflineClock.ToUnixMs(T0), new GatewrightParams(), T0.AddHours(2), false);
+                assertTrue(Math.Abs(rm.HoursCredited - rl.HoursCredited) < 1e-9 && rm.WavesAdvanced == rl.WavesAdvanced, "gleicher Bericht");
+                assertTrue(Math.Abs(m.Gold - h.Gold) < 1e-6 && m.Wave == h.Wave, "gleicher Zustand");
+            }));
+
+            test("Persistenz: Gutschrift im Speicher, Cap, kurz und Uhr zurueck", () =>
+            {
+                var p = new GatewrightParams();
+                long t0 = OfflineClock.ToUnixMs(T0);
+                var a = Prepared();
+                var ra = SaveService.ApplyOfflineSince(a, t0, p, T0.AddHours(p.OffCapH + 3), false);
+                assertTrue(ra.Capped && Math.Abs(ra.HoursCredited - p.OffCapH) < 1e-9, "Cap ohne Ad");
+                var ad = Prepared();
+                var rad = SaveService.ApplyOfflineSince(ad, t0, p, T0.AddHours(p.AdCapH + 3), true);
+                assertTrue(rad.Capped && Math.Abs(rad.HoursCredited - p.AdCapH) < 1e-9, "Cap mit Ad");
+                var s = Prepared(); double gold = s.Gold;
+                var rs = SaveService.ApplyOfflineSince(s, t0, p, T0.AddSeconds(30), false);
+                assertTrue(rs.HoursCredited == 0 && s.Gold == gold, "unter einer Minute nichts");
+                var b = Prepared(); gold = b.Gold;
+                var rb = SaveService.ApplyOfflineSince(b, t0, p, T0.AddHours(-1), false);
+                assertTrue(rb.ClockWentBackwards && rb.HoursCredited == 0 && b.Gold == gold, "Uhr zurueck nichts");
+            });
+
+            test("Persistenz: Loeschen entfernt Hauptdatei und Backup", () => WithDir(d =>
+            {
+                var g = Prepared();
+                SaveService.Save(d, g, T0); SaveService.Save(d, g, T0);
+                assertTrue(File.Exists(Path.Combine(d, SaveService.FileName)) && File.Exists(Path.Combine(d, SaveService.FileName + ".bak")), "beide da");
+                File.WriteAllText(Path.Combine(d, "settings.json"), "{}");
+                assertTrue(SaveService.Delete(d), "Delete true");
+                assertTrue(!File.Exists(Path.Combine(d, SaveService.FileName)) && !File.Exists(Path.Combine(d, SaveService.FileName + ".bak")), "beide weg");
+                assertTrue(File.Exists(Path.Combine(d, "settings.json")), "andere Dateien bleiben");
+                OfflineReport r; var h = Load(d, T0.AddHours(1), false, out r);
+                assertTrue(r == null && h.Gold == 0 && h.PlayerMode, "danach neues Spiel");
+                assertTrue(SaveService.Delete(Path.Combine(d, "gibtsnicht")), "fehlender Ordner ok");
+            }));
+
             test("Persistenz: Kultur unabhaengig", () =>
             {
                 var old = System.Threading.Thread.CurrentThread.CurrentCulture;
