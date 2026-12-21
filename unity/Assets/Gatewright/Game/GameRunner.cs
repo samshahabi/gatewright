@@ -242,9 +242,10 @@ namespace Gatewright.Game
 
         public void DoPrestige()
         {
-            if (!_g.CanPrestige()) return;
-            int gain = _g.EndRun(ViewModelBuilder.RunDays(_g));
-            SaveNow();
+            // Genau ein Reset, nur mit CanPrestige, Speichern direkt danach (EraResetAction).
+            int gain = EraResetAction.TryReset(_g, ViewModelBuilder.RunDays(_g), SaveNow);
+            if (gain < 0) return;
+            _saveTimer.Reset();
             _view.ResetTracking(_g);
             _view.ShowBanner(GameTexts.PrestigeDoneBanner(gain), UiKit.ColPrestige);
             _dirty = true;

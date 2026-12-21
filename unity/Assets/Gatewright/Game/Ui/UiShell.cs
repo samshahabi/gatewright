@@ -133,6 +133,9 @@ namespace Gatewright.Game
         UiSkinButton confirmCancel, confirmGoBtn;
         RectTransform confirmCard;
 
+        // Ära Reset Ablauf (Dialog und Uebergang, eigene Datei UiEraResetFlow.cs)
+        UiEraResetFlow eraFlow;
+
         readonly UiTabsModel tabs = new UiTabsModel();
         readonly SheetState sheet = new SheetState();
         readonly SmoothValue goldSmooth = new SmoothValue();
@@ -179,6 +182,8 @@ namespace Gatewright.Game
             BuildTabBar();
             BuildSheet();
             BuildConfirm();
+            eraFlow = new UiEraResetFlow(source, art);
+            eraFlow.Build(root);
 
             built = true;
             ApplyLayout(true);
@@ -655,6 +660,7 @@ namespace Gatewright.Game
             LayoutPages();
             LayoutSheet();
             LayoutConfirm();
+            eraFlow.Layout(layout.CanvasW, layout.CanvasH);
             Place(scrimRt, new UiRect(0f, 0f, layout.CanvasW, layout.CanvasH));
             UpdateSheetTransform();
         }
@@ -801,6 +807,7 @@ namespace Gatewright.Game
         public void OpenBuildingSheet(BuildingId id)
         {
             if (!built || !BuildingIds.IsValid(id)) return;
+            if (eraFlow != null && eraFlow.Busy) return;
             sheetBuilding = id;
             RefreshSheet();
             sheetRt.gameObject.SetActive(true);
@@ -855,13 +862,7 @@ namespace Gatewright.Game
 
         void OnEraButtonClicked()
         {
-            if (source == null || source.State == null) return;
-            EraPageModel e = EraPageModel.Create(source.State);
-            if (!e.ButtonEnabled) return;
-            confirmTitle.text = e.ButtonText;
-            confirmBody.text = GameTexts.PrestigeConfirmBody(source.ExpectedPrestigeGain());
-            confirmGo.SetActive(true);
-            confirmGo.transform.SetAsLastSibling();
+            if (eraFlow != null) eraFlow.Open();
         }
 
         // ------------------------------------------------------------------ Mauer
@@ -905,6 +906,7 @@ namespace Gatewright.Game
         {
             if (!built) return;
             ApplyLayout(false);
+            eraFlow.Tick(dt);
             if (sheet.Visible || sheet.Animating)
             {
                 sheet.Advance(dt);
@@ -959,6 +961,7 @@ namespace Gatewright.Game
             RefreshWall(m.Wall);
 
             if (sheet.Visible) RefreshSheet();
+            eraFlow.Refresh();
         }
     }
 }
