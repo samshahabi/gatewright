@@ -355,19 +355,25 @@ Test("Mauer HP Balance: Bot mit laufenden HP (Modus 2) erfuellt 8/8 Ziele, Set B
 });
 
 // ---- Gold gegen Werbung ----
-Test("Gold gegen Werbung: AdGoldMinutes Minuten BaseIncome, Siegel unveraendert", () =>
+Test("Gold gegen Werbung: AdGoldMinutes Minuten BaseIncome nur mit Manager, Siegel unveraendert", () =>
 {
     var g = new GameState(new GatewrightParams(), EraParams.B); g.PlayerMode = true;
     g.Own = new[] { 60, 40, 20, 5, 0 }; g.Mgr = new[] { true, true, false, false, false }; g.Meta = 4;
-    Near(g.Income() * 30 * 60, g.AdGoldReward(), 1e-9 * g.Income() * 1800, "30 min Einkommen");
+    double mo = g.BaseIncome(true);
+    True(mo > 0 && mo < g.BaseIncome(), "Manager Einkommen kleiner als alle Betriebe");
+    Near(mo * 30 * 60, g.AdGoldReward(), 1e-9 * mo * 1800, "30 min Einkommen der Betriebe mit Manager");
+    Near(g.Income(true) * 30 * 60, g.AdGoldReward(), 1e-9 * mo * 1800, "wie Offline Produktion je Sekunde");
     double inc = g.Income(); g.FallT = 10; True(g.Income() < inc && g.BaseIncome() == inc, "Mauerfall senkt Income, nicht BaseIncome");
-    Near(inc * 1800, g.AdGoldReward(), 1e-6, "Belohnung ohne Abzug durch Mauerfall");
+    Near(mo * 1800, g.AdGoldReward(), 1e-6, "Belohnung ohne Abzug durch Mauerfall");
     g.FallT = 0; g.EarnA = 5e9; int pend = g.Pending(); double gold = g.Gold, ea = g.EarnA, eo = g.EarnO;
     double r = g.AdGoldReward(); True(g.GrantGiftGold(r) == r && g.Gold == gold + r, "Gold gutgeschrieben");
     True(g.EarnA == ea && g.EarnO == eo && g.Pending() == pend, "zaehlt nicht fuer Siegel");
     True(g.GrantGiftGold(-5) == 0 && g.GrantGiftGold(double.NaN) == 0 && g.GrantGiftGold(double.PositiveInfinity) == 0 && g.Gold == gold + r, "ungueltig ignoriert");
     var z = new GameState(new GatewrightParams(), EraParams.B); z.Own = new int[5]; True(z.AdGoldReward() == 0, "ohne Betriebe 0");
-    var q = new GatewrightParams { AdGoldMinutes = 10 }; var h = new GameState(q, EraParams.B); Near(h.BaseIncome() * 600, h.AdGoldReward(), 1e-9, "Parameter");
+    var nm = new GameState(new GatewrightParams(), EraParams.B); nm.Own = new[] { 60, 40, 20, 5, 0 }; nm.Mgr = new bool[5];
+    True(nm.BaseIncome() > 0 && nm.AdGoldReward() == 0, "Betriebe ohne Manager: 0, kein Angebot");
+    var q = new GatewrightParams { AdGoldMinutes = 10 }; var h = new GameState(q, EraParams.B); h.Own = new[] { 10, 0, 0, 0, 0 }; h.Mgr = new[] { true, false, false, false, false };
+    Near(h.BaseIncome(true) * 600, h.AdGoldReward(), 1e-9, "Parameter");
 });
 Test("Gold gegen Werbung Balance: Casual Bot mit Gold nach jeder Abwesenheit erfuellt 8/8 Ziele, Set B", () =>
 {

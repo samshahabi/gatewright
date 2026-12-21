@@ -319,7 +319,9 @@ namespace Gatewright.Game.Logic.Tests
                 string before = SaveData.Save(g);
                 ok(!off.Request(null) && !gold.Request(null) && SaveData.Save(g) == before, "nach Aera Reset nichts");
                 off.OnOfflineReport(r); gold.OnOfflineReport(r);
-                ok(off.HasOffer && gold.HasOffer, "neue Abwesenheit gibt wieder Angebote");
+                ok(off.HasOffer && !gold.HasOffer, "neue Abwesenheit: Offline Angebot, Gold erst mit Manager");
+                g.Mgr[0] = true; gold.OnOfflineReport(r);
+                ok(gold.HasOffer, "mit Manager wieder Gold Angebot");
             });
 
             // ---------------------------------------------------------------- Kaeufe

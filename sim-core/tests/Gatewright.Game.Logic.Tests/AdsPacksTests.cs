@@ -183,6 +183,24 @@ namespace Gatewright.Game.Logic.Tests
                 ok(!back.GoldVisible, "Uhr zurueck kein Gold Knopf");
             });
 
+            test("Gold Werbung: nur Betriebe mit Manager, ohne Manager kein Angebot", () =>
+            {
+                OfflineReport r;
+                var g = LoadAfter(Prepared(), 2, out r);
+                var c = new WelcomeGoldController(() => g, new FakeRewardedAds());
+                c.OnOfflineReport(r);
+                ok(c.HasOffer && Math.Abs(c.Amount - g.BaseIncome(true) * g.P.AdGoldMinutes * 60) < 1e-9 * c.Amount, "Betrag nur aus Betrieben mit Manager");
+                ok(c.Amount < g.BaseIncome() * g.P.AdGoldMinutes * 60, "kleiner als alle Betriebe");
+                var src = Prepared(); src.Mgr = new bool[5];
+                var n = LoadAfter(src, 2, out r);
+                var cn = new WelcomeGoldController(() => n, new FakeRewardedAds());
+                cn.OnOfflineReport(r);
+                ok(n.BaseIncome() > 0 && !cn.HasOffer && cn.Amount == 0 && !cn.CanShow && !cn.Request(null), "ohne Manager kein Angebot");
+                var w = WelcomeSheetModel.Create(r.HoursReal, r.HoursCredited, r.GoldEarned, r.WavesAdvanced, r.Capped, false, 4, 8, true)
+                    .WithGold(cn.HasOffer, cn.Amount, cn.CanShow, cn.IsShowing, RewardMode.Ad);
+                ok(!w.GoldVisible, "kein Gold Knopf ohne Manager");
+            });
+
             test("Gold Werbung: Layout mit beiden Knoepfen ohne Ueberlappung", () =>
             {
                 foreach (float[] sc in new[] { new[] { 1170f, 2532f }, new[] { 1170f, 2000f }, new[] { 1500f, 2400f } })

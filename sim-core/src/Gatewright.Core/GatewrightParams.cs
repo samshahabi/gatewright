@@ -49,7 +49,7 @@ namespace Gatewright.Core
         public double WallRegenPerSec = 0.01;
 
         // Freiwillige Werbung "Gold gegen Werbung" (Willkommen Fenster, nicht im Referenzmodell, ENTWURF).
-        /// <summary>Belohnung in Minuten des aktuellen Einkommens (BaseIncome, alle Betriebe, ohne Abzug durch Mauerfall).</summary>
+        /// <summary>Belohnung in Minuten des aktuellen Einkommens (BaseIncome nur der Betriebe mit Manager wie offline, ohne Abzug durch Mauerfall).</summary>
         public double AdGoldMinutes = 30;
         /// <summary>Angebot erst ab dieser echten Abwesenheit in Stunden (0,5 = 30 min).</summary>
         public double AdGoldMinAwayH = 0.5;

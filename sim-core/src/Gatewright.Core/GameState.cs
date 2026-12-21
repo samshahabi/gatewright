@@ -49,10 +49,11 @@ namespace Gatewright.Core
             double r = BaseIncome(mo);
             if (FallT > 0 && !mo) r *= P.FallIncomeFactor; return r;
         }
-        /// <summary>Gold gegen Werbung: AdGoldMinutes Minuten BaseIncome(), nie negativ. Aendert den Zustand nicht.</summary>
+        /// <summary>Gold gegen Werbung: AdGoldMinutes Minuten BaseIncome(mo: true), also nur Betriebe mit Manager wie die
+        /// Offline Produktion (Entscheidung Sam, 21.12.2026). Ohne Manager 0 (kein Angebot). Nie negativ, aendert den Zustand nicht.</summary>
         public double AdGoldReward()
         {
-            double v = BaseIncome() * P.AdGoldMinutes * 60.0;
+            double v = BaseIncome(true) * P.AdGoldMinutes * 60.0;
             return v > 0 && !double.IsInfinity(v) ? v : 0.0;
         }
         /// <summary>Geschenktes Gold (Werbe Belohnung): nur Gold, nicht EarnA oder EarnO, aendert also die Siegel nicht.
