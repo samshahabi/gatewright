@@ -4,8 +4,8 @@ using UnityEngine.UI;
 namespace Gatewright.Game
 {
     /// <summary>
-    /// Zahnrad in der oberen Leiste und kleines Einstellungs Panel: Ton, Vibration, Info, Spielstand zuruecksetzen
-    /// (doppelte Bestaetigung ueber ResetConfirmFlow). Ton und Vibration sind gespeicherte Flags (SettingsStore).
+    /// Zahnrad in der oberen Leiste und kleines Einstellungs Panel: Ton, Vibration, Info, Käufe wiederherstellen
+    /// (MonetizationRuntime, Apple Pflicht), Spielstand zuruecksetzen (doppelte Bestaetigung mit Sperrzeit ueber ResetConfirmFlow). Ton und Vibration sind gespeicherte Flags (SettingsStore).
     /// </summary>
     internal sealed class UiSettings
     {
@@ -18,8 +18,10 @@ namespace Gatewright.Game
         GameObject overlay;
         RectTransform card, soundRow, vibrationRow;
         Text title, soundLabel, vibrationLabel, info, question;
-        UiSkinButton soundToggle, vibrationToggle, resetButton, closeButton;
+        UiSkinButton soundToggle, vibrationToggle, restoreButton, resetButton, closeButton;
         float lastW = -1f, lastH = -1f;
+        RestoreOutcome restoreOutcome;
+        string refreshKey;
 
         public UiSettings(UiArt art, SettingsStore store, IHaptics haptics, IUiLifecycleSource source)
         {
@@ -56,6 +58,8 @@ namespace Gatewright.Game
             vibrationToggle.Button.onClick.AddListener(ToggleVibration);
 
             info = UiText.Make("Info", card, "", 34, UiPalette.Muted, TextAnchor.MiddleLeft, false, true);
+            restoreButton = new UiSkinButton("Restore", card, art, UiButtonKind.Neutral, UiButtonText.Single, 40, 40, 32);
+            restoreButton.Button.onClick.AddListener(OnRestore);
             question = UiText.Make("Question", card, "", 36, UiPalette.DangerHigh, TextAnchor.MiddleCenter, true, true);
             resetButton = new UiSkinButton("Reset", card, art, UiButtonKind.Neutral, UiButtonText.Single, 40, 40, 32);
             resetButton.Button.onClick.AddListener(OnReset);
@@ -121,6 +125,7 @@ namespace Gatewright.Game
         {
             if (overlay == null) return;
             reset.Cancel();
+            restoreOutcome = RestoreOutcome.None;
             Refresh();
             overlay.SetActive(true);
             overlay.transform.SetAsLastSibling();
@@ -160,6 +165,31 @@ namespace Gatewright.Game
             if (haptics != null) haptics.Tap(); // spuerbar nur, wenn gerade eingeschaltet
         }
 
+        void OnRestore()
+        {
+            bool started = MonetizationRuntime.RestorePurchases(delegate (int added, bool ok)
+            {
+                restoreOutcome = RestoreButtonModel.FromResult(added, ok);
+                if (haptics != null && ok) haptics.Tap();
+                Refresh();
+            });
+            if (started) Refresh();
+        }
+
+        /// <summary>Jeden Frame: Sperrzeit des Zuruecksetzens und Status des Kauf Dienstes nachfuehren.</summary>
+        public void Tick(float dt)
+        {
+            if (!Visible) return;
+            reset.Tick(dt);
+            string key = KeyOf(reset.Locked, MonetizationRuntime.PurchasesReady, MonetizationRuntime.Restoring);
+            if (key != refreshKey) Refresh();
+        }
+
+        static string KeyOf(bool locked, bool ready, bool busy)
+        {
+            return (locked ? "L" : "l") + (ready ? "R" : "r") + (busy ? "B" : "b");
+        }
+
         void OnReset()
         {
             if (reset.Press())
@@ -174,7 +204,10 @@ namespace Gatewright.Game
 
         void Refresh()
         {
-            SettingsPanelModel m = SettingsPanelModel.Create(store.Current, Application.version, reset);
+            bool ready = MonetizationRuntime.PurchasesReady, busy = MonetizationRuntime.Restoring;
+            refreshKey = KeyOf(reset.Locked, ready, busy);
+            RestoreButtonModel rm = RestoreButtonModel.Create(ready, busy, restoreOutcome);
+            SettingsPanelModel m = SettingsPanelModel.Create(store.Current, Application.version, reset, rm);
             UiModalKit.SetText(title, m.Title);
             UiModalKit.SetText(soundLabel, m.SoundLabel);
             soundToggle.SetContent(m.SoundValue, "");
@@ -183,7 +216,10 @@ namespace Gatewright.Game
             UiModalKit.SetText(info, m.InfoText);
             UiModalKit.SetText(question, m.ResetQuestion);
             question.gameObject.SetActive(m.ResetAsking);
+            restoreButton.SetContent(m.RestoreText, "");
+            restoreButton.SetEnabled(m.RestoreEnabled);
             resetButton.SetContent(m.ResetButton, "");
+            resetButton.SetEnabled(m.ResetEnabled);
             closeButton.SetContent(m.CloseText, "");
         }
 
@@ -199,6 +235,7 @@ namespace Gatewright.Game
             PlaceRow(soundRow, soundLabel, soundToggle, r.SoundRow);
             PlaceRow(vibrationRow, vibrationLabel, vibrationToggle, r.VibrationRow);
             UiModalKit.Place(info.rectTransform, r.Info);
+            UiModalKit.Place(restoreButton.Root, r.Restore);
             UiModalKit.Place(question.rectTransform, r.Question);
             UiModalKit.Place(resetButton.Root, r.Reset);
             UiModalKit.Place(closeButton.Root, r.Close);

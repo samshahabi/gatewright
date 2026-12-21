@@ -54,6 +54,16 @@ namespace Gatewright.Game
             if (OfflineAd != null) OfflineAd.OnOfflineReport(report);
         }
 
+        /// <summary>Kauf Dienst bereit (Knopf "Käufe wiederherstellen" aktiv).</summary>
+        public static bool PurchasesReady { get { return Purchases != null && Purchases.Store != null && Purchases.Store.IsReady; } }
+        public static bool Restoring { get { return Purchases != null && Purchases.Restoring; } }
+
+        /// <summary>Käufe wiederherstellen (Einstellungen). false, wenn gerade nicht moeglich. onDone(neu freigeschaltet, Erfolg).</summary>
+        public static bool RestorePurchases(Action<int, bool> onDone)
+        {
+            return Purchases != null && Purchases.Restore(onDone);
+        }
+
         /// <summary>Knopf im Shop gedrueckt. Tut nichts, wenn der Eintrag gerade nicht moeglich ist.</summary>
         public static void OnShopButton(string id, Action changed)
         {

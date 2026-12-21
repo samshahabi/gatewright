@@ -26,6 +26,11 @@ namespace Gatewright.Game
         public const string SettingsResetNext = "Weiter";
         public const string SettingsResetGo = "Endgültig löschen";
         public const string SettingsResetDone = "Spielstand zurückgesetzt";
+        public const string SettingsRestore = "Käufe wiederherstellen";
+        public const string SettingsRestoreBusy = "Wird wiederhergestellt";
+        public const string SettingsRestoreDone = "Käufe wiederhergestellt";
+        public const string SettingsRestoreNone = "Keine neuen Käufe gefunden";
+        public const string SettingsRestoreFailed = "Wiederherstellen fehlgeschlagen";
 
         public static string SettingsVersion(string version)
         {
@@ -99,23 +104,43 @@ namespace Gatewright.Game
 
     public enum ResetStep { Idle = 0, AskFirst = 1, AskSecond = 2 }
 
-    /// <summary>Doppelte Bestaetigung fuer "Spielstand zuruecksetzen". Erst der dritte Druck auf den Hauptknopf loescht.</summary>
+    /// <summary>
+    /// Doppelte Bestaetigung fuer "Spielstand zuruecksetzen". Erst der dritte Druck auf den Hauptknopf loescht.
+    /// Nach jedem Stufenwechsel ist der Knopf StepLockSeconds gesperrt, damit ein schneller Dreifachtipp nicht loescht.
+    /// </summary>
     public sealed class ResetConfirmFlow
     {
+        /// <summary>Sperrzeit nach jedem Stufenwechsel in Sekunden.</summary>
+        public const float StepLockSeconds = 0.6f;
+
+        float lockLeft;
+
         public ResetStep Step { get; private set; }
+
+        /// <summary>Knopf gerade gesperrt (Druecke werden ignoriert).</summary>
+        public bool Locked { get { return lockLeft > 0f; } }
+
+        /// <summary>Jeden Frame mit der echten Zeit (unscaled) aufrufen.</summary>
+        public void Tick(float dt)
+        {
+            if (float.IsNaN(dt) || float.IsInfinity(dt) || dt <= 0f || lockLeft <= 0f) return;
+            lockLeft -= dt;
+            if (lockLeft < 0f) lockLeft = 0f;
+        }
 
         /// <summary>Hauptknopf gedrueckt. True genau dann, wenn jetzt geloescht werden soll (danach wieder Idle).</summary>
         public bool Press()
         {
+            if (Locked) return false;
             switch (Step)
             {
-                case ResetStep.Idle: Step = ResetStep.AskFirst; return false;
-                case ResetStep.AskFirst: Step = ResetStep.AskSecond; return false;
-                default: Step = ResetStep.Idle; return true;
+                case ResetStep.Idle: Step = ResetStep.AskFirst; lockLeft = StepLockSeconds; return false;
+                case ResetStep.AskFirst: Step = ResetStep.AskSecond; lockLeft = StepLockSeconds; return false;
+                default: Step = ResetStep.Idle; lockLeft = 0f; return true;
             }
         }
 
-        public void Cancel() { Step = ResetStep.Idle; }
+        public void Cancel() { Step = ResetStep.Idle; lockLeft = 0f; }
 
         public bool Asking { get { return Step != ResetStep.Idle; } }
 
@@ -146,6 +171,36 @@ namespace Gatewright.Game
         }
     }
 
+    /// <summary>Letztes Ergebnis von "Käufe wiederherstellen" in dieser Sitzung des Panels.</summary>
+    public enum RestoreOutcome { None = 0, Restored = 1, NothingNew = 2, Failed = 3 }
+
+    /// <summary>Knopf "Käufe wiederherstellen" (Apple Pflicht, Entscheidung Sam: im Einstellungs Panel).</summary>
+    public sealed class RestoreButtonModel
+    {
+        public string Text;
+        public bool Enabled;
+
+        /// <summary>Ergebnis aus dem Rueckruf von PurchaseController.Restore (neu freigeschaltete Ids, Erfolg).</summary>
+        public static RestoreOutcome FromResult(int added, bool ok)
+        {
+            if (!ok) return RestoreOutcome.Failed;
+            return added > 0 ? RestoreOutcome.Restored : RestoreOutcome.NothingNew;
+        }
+
+        /// <summary>Deaktiviert, wenn der Kauf Dienst nicht bereit ist oder gerade etwas laeuft.</summary>
+        public static RestoreButtonModel Create(bool serviceReady, bool busy, RestoreOutcome last)
+        {
+            var m = new RestoreButtonModel();
+            m.Enabled = serviceReady && !busy;
+            if (busy) m.Text = GameTexts.SettingsRestoreBusy;
+            else if (last == RestoreOutcome.Restored) m.Text = GameTexts.SettingsRestoreDone;
+            else if (last == RestoreOutcome.NothingNew) m.Text = GameTexts.SettingsRestoreNone;
+            else if (last == RestoreOutcome.Failed) m.Text = GameTexts.SettingsRestoreFailed;
+            else m.Text = GameTexts.SettingsRestore;
+            return m;
+        }
+    }
+
     /// <summary>Anzeige des Einstellungs Panels.</summary>
     public sealed class SettingsPanelModel
     {
@@ -158,7 +213,22 @@ namespace Gatewright.Game
         public string ResetButton;
         public string ResetQuestion;
         public bool ResetAsking;
+        /// <summary>false waehrend der Sperrzeit zwischen den Stufen.</summary>
+        public bool ResetEnabled = true;
         public string CloseText;
+        public string RestoreText = GameTexts.SettingsRestore;
+        public bool RestoreEnabled;
+
+        public static SettingsPanelModel Create(GameSettings s, string version, ResetConfirmFlow reset, RestoreButtonModel restore)
+        {
+            SettingsPanelModel m = Create(s, version, reset);
+            if (restore != null)
+            {
+                m.RestoreText = restore.Text;
+                m.RestoreEnabled = restore.Enabled;
+            }
+            return m;
+        }
 
         public static SettingsPanelModel Create(GameSettings s, string version, ResetConfirmFlow reset)
         {
@@ -171,6 +241,7 @@ namespace Gatewright.Game
             m.ResetAsking = step != ResetStep.Idle;
             m.ResetButton = reset == null ? GameTexts.SettingsReset : reset.ButtonText;
             m.ResetQuestion = reset == null ? "" : reset.QuestionText;
+            m.ResetEnabled = reset == null || !reset.Locked;
             m.CloseText = m.ResetAsking ? GameTexts.ConfirmCancel : GameTexts.SettingsClose;
             return m;
         }
@@ -195,6 +266,7 @@ namespace Gatewright.Game
         public UiRect SoundRow;
         public UiRect VibrationRow;
         public UiRect Info;
+        public UiRect Restore;
         public UiRect Question;
         public UiRect Reset;
         public UiRect Close;
@@ -273,6 +345,8 @@ namespace Gatewright.Game
             y += ButtonH + Gap;
             r.Info = new UiRect(Pad, y, inner, 110f);
             y += 110f + Gap;
+            r.Restore = new UiRect(Pad, y, inner, ButtonH);
+            y += ButtonH + Gap;
             r.Question = new UiRect(Pad, y, inner, 130f);
             y += 130f + Gap;
             r.Reset = new UiRect(Pad, y, inner, ButtonH);

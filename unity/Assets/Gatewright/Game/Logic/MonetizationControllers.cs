@@ -125,6 +125,9 @@ namespace Gatewright.Game
         readonly Action<Entitlements> persist;
         string busyId;
 
+        /// <summary>BusyId waehrend Wiederherstellen.</summary>
+        public const string RestoreBusyId = "restore";
+
         public PurchaseController(IPurchases store, Entitlements entitlements, Action<Entitlements> persist)
         {
             this.store = store ?? new NullPurchases();
@@ -159,10 +162,14 @@ namespace Gatewright.Game
             return true;
         }
 
+        /// <summary>Wiederherstellen jetzt moeglich (Dienst bereit, nichts laeuft).</summary>
+        public bool CanRestore { get { return busyId == null && store.IsReady; } }
+        public bool Restoring { get { return busyId == RestoreBusyId; } }
+
         public bool Restore(Action<int, bool> onDone)
         {
-            if (busyId != null || !store.IsReady) return false;
-            busyId = "restore";
+            if (!CanRestore) return false;
+            busyId = RestoreBusyId;
             store.Restore(delegate (string[] ids, bool ok)
             {
                 busyId = null;

@@ -149,15 +149,68 @@ namespace Gatewright.Game.Logic.Tests
 
             test("Zuruecksetzen: doppelte Bestaetigung", () =>
             {
+                const float wait = ResetConfirmFlow.StepLockSeconds + 0.01f;
                 var f = new ResetConfirmFlow();
                 ok(f.ButtonText == "Spielstand zurücksetzen" && !f.Asking, "Start");
                 ok(!f.Press() && f.Step == ResetStep.AskFirst && f.QuestionText.Length > 0, "erste Frage");
+                f.Tick(wait);
                 ok(!f.Press() && f.Step == ResetStep.AskSecond && f.ButtonText == "Endgültig löschen", "zweite Frage");
+                f.Tick(wait);
                 ok(f.Press() && f.Step == ResetStep.Idle, "dritter Druck loescht");
                 f.Press(); f.Cancel();
-                ok(!f.Asking && !f.Press(), "Abbrechen setzt zurueck");
-                f.Press(); f.Cancel();
-                ok(!f.Press() && !f.Press() && f.Press(), "nach Abbruch wieder zwei Fragen");
+                ok(!f.Asking && !f.Locked && !f.Press(), "Abbrechen setzt zurueck");
+                f.Cancel();
+                ok(!f.Press(), "erste Frage"); f.Tick(wait);
+                ok(!f.Press(), "zweite Frage"); f.Tick(wait);
+                ok(f.Press(), "nach Abbruch wieder zwei Fragen");
+            });
+
+            test("Zuruecksetzen: Sperrzeit gegen schnellen Dreifachtipp", () =>
+            {
+                ok(ResetConfirmFlow.StepLockSeconds >= 0.3f && ResetConfirmFlow.StepLockSeconds <= 1f, "Sperrzeit");
+                var f = new ResetConfirmFlow();
+                ok(!f.Press() && !f.Press() && !f.Press(), "Dreifachtipp loescht nicht");
+                ok(f.Step == ResetStep.AskFirst && f.Locked, "bleibt bei der ersten Frage, gesperrt");
+                ok(!SettingsPanelModel.Create(null, null, f).ResetEnabled, "Knopf waehrend der Sperre aus");
+                f.Tick(ResetConfirmFlow.StepLockSeconds * 0.5f);
+                ok(!f.Press() && f.Step == ResetStep.AskFirst, "halbe Sperrzeit reicht nicht");
+                f.Tick(ResetConfirmFlow.StepLockSeconds);
+                ok(!f.Locked && SettingsPanelModel.Create(null, null, f).ResetEnabled, "danach frei");
+                ok(!f.Press() && f.Step == ResetStep.AskSecond && f.Locked, "zweite Frage, wieder gesperrt");
+                ok(!f.Press() && f.Step == ResetStep.AskSecond, "zu schnell");
+                f.Tick(float.NaN); f.Tick(-1f);
+                ok(f.Locked, "NaN und negativ zaehlen nicht");
+                f.Tick(ResetConfirmFlow.StepLockSeconds);
+                ok(f.Press() && f.Step == ResetStep.Idle && !f.Locked, "erst jetzt loeschen");
+            });
+
+            test("Einstellungen: Käufe wiederherstellen", () =>
+            {
+                var off = RestoreButtonModel.Create(false, false, RestoreOutcome.None);
+                ok(!off.Enabled && off.Text == "Käufe wiederherstellen", "Dienst nicht bereit: aus");
+                var on = RestoreButtonModel.Create(true, false, RestoreOutcome.None);
+                ok(on.Enabled && on.Text == "Käufe wiederherstellen", "bereit: an");
+                ok(!RestoreButtonModel.Create(true, true, RestoreOutcome.None).Enabled, "laeuft: aus");
+                ok(RestoreButtonModel.FromResult(2, true) == RestoreOutcome.Restored, "wiederhergestellt");
+                ok(RestoreButtonModel.FromResult(0, true) == RestoreOutcome.NothingNew, "nichts Neues");
+                ok(RestoreButtonModel.FromResult(3, false) == RestoreOutcome.Failed, "Fehler");
+                ok(RestoreButtonModel.Create(true, false, RestoreOutcome.Failed).Text.Contains("fehlgeschlagen"), "Fehlertext");
+                var pm = SettingsPanelModel.Create(null, "1", new ResetConfirmFlow(), on);
+                ok(pm.RestoreEnabled && pm.RestoreText == on.Text, "Panel uebernimmt Knopf");
+                ok(!SettingsPanelModel.Create(null, "1", new ResetConfirmFlow()).RestoreEnabled, "ohne Modell aus");
+                // Angeschlossen an PurchaseController.Restore
+                var store = new FakePurchases();
+                store.SetStatus(ProductIds.NoAds, ProductStatus.Owned);
+                var pc = new PurchaseController(store, new Entitlements(), null);
+                ok(pc.CanRestore && !pc.Restoring, "bereit");
+                RestoreOutcome got = RestoreOutcome.None;
+                ok(pc.Restore((added, success) => got = RestoreButtonModel.FromResult(added, success)), "gestartet");
+                ok(got == RestoreOutcome.Restored && pc.Entitlements.Has(ProductIds.NoAds), "no_ads zurueck");
+                ok(pc.Restore((added, success) => got = RestoreButtonModel.FromResult(added, success)) && got == RestoreOutcome.NothingNew, "zweites Mal nichts Neues");
+                var down = new PurchaseController(new NullPurchases(), new Entitlements(), null);
+                ok(!down.CanRestore && !down.Restore(null), "Null Dienst: nicht moeglich");
+                foreach (string t in new[] { GameTexts.SettingsRestore, GameTexts.SettingsRestoreBusy, GameTexts.SettingsRestoreDone, GameTexts.SettingsRestoreNone, GameTexts.SettingsRestoreFailed })
+                    ok(!t.Contains("-") && !t.Contains("\u2013") && !t.Contains("\u2014"), "keine Striche " + t);
             });
 
             test("Einstellungen: Panel Modell", () =>
@@ -182,7 +235,7 @@ namespace Gatewright.Game.Logic.Tests
                     var s = UiModalLayout.Settings(w, h);
                     ok(canvas.Contains(s.Card), "Einstellungen im Bild w=" + w);
                     var inner = new UiRect(0f, 0f, s.Card.W, s.Card.H);
-                    UiRect[] parts = { s.Title, s.SoundRow, s.VibrationRow, s.Info, s.Question, s.Reset, s.Close };
+                    UiRect[] parts = { s.Title, s.SoundRow, s.VibrationRow, s.Info, s.Restore, s.Question, s.Reset, s.Close };
                     foreach (var p in parts) ok(inner.Contains(p), "in der Karte");
                     for (int a = 0; a < parts.Length; a++)
                         for (int b = a + 1; b < parts.Length; b++)

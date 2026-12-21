@@ -46,6 +46,7 @@ namespace Gatewright.Game
             if (l == null || welcome == null) return;
             float w = l.CanvasW, h = l.CanvasH;
             settings.Layout(w, h);
+            settings.Tick(Time.unscaledDeltaTime);
             welcome.Layout(w, h);
             OfflineReport r = source.TakeWelcomeReport();
             if (r != null) ShowWelcome(r, w, h);

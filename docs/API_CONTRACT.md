@@ -106,7 +106,7 @@ public interface IPurchases { bool IsReady { get; } ProductInfo GetProduct(strin
 Regeln: Rewarded Ads nur freiwillig, nie für Premium Währung, kein Interstitial, kein Banner (die Schnittstelle kennt nur Rewarded). Offline Cap hängt nie am Kauf: `Entitlements` (auch `no_ads`) ändern die Offline Obergrenze nicht. Keine erfundenen Preise.
 
 Fehlt für das echte SDK:
-- Kauf: Unity IAP (com.unity.purchasing) oder StoreKit 2, Produkte in App Store Connect anlegen, Belegprüfung (lokal oder Server), Umgang mit `Pending` (Ask to Buy), Knopf "Käufe wiederherstellen" im Shop (Pflicht bei Apple).
+- Kauf: Unity IAP (com.unity.purchasing) oder StoreKit 2, Produkte in App Store Connect anlegen, Belegprüfung (lokal oder Server), Umgang mit `Pending` (Ask to Buy), Knopf "Käufe wiederherstellen" (Pflicht bei Apple, steht im Einstellungs Panel, an `PurchaseController.Restore` über `MonetizationRuntime.RestorePurchases`).
 - Werbung: AdMob oder Unity Ads (LevelPlay) als `IRewardedAds`, Vorladen, Zeitlimit, Fehler als `Failed`.
 - iOS: App Tracking Transparency Abfrage (`NSUserTrackingUsageDescription`), SKAdNetwork Ids in der Info.plist, Datenschutz Einwilligung (UMP oder eigener Dialog für EU).
 - App Store: Datenschutz Label (Nutzungsdaten, Geräte Id durch das Werbe SDK), Privacy Manifest des SDK prüfen.
