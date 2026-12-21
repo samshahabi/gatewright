@@ -22,7 +22,7 @@ namespace Gatewright.Game
     /// Baut die neue Oberflaeche per Code (uGUI) und aktualisiert sie. Layout kommt aus UiLayoutCalc (reine Logik),
     /// Farben aus UiPalette, Texte aus GameTexts, Grafiken optional aus UiArt.
     /// </summary>
-    internal sealed class UiShell
+    internal sealed partial class UiShell
     {
         sealed class RowView
         {
@@ -960,6 +960,7 @@ namespace Gatewright.Game
             eraButton.SetEnabled(e.ButtonEnabled);
 
             RefreshWall(m.Wall);
+            RefreshShop();
 
             if (sheet.Visible) RefreshSheet();
             eraFlow.Refresh();

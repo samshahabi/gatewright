@@ -1,0 +1,65 @@
+using System;
+using Gatewright.Core;
+using Gatewright.Core.Persistence;
+
+namespace Gatewright.Game
+{
+    /// <summary>
+    /// Verdrahtung der Monetarisierung ohne MonoBehaviour. GameRunner ruft Init nach dem Laden und OnOfflineReport
+    /// nach jedem Laden. Ohne echtes SDK sind die Dienste nicht bereit, die Shop Knoepfe bleiben gesperrt.
+    /// Mit dem Scripting Define GATEWRIGHT_FAKE_STORE gelten die Fake Dienste (nur Editor und Development Builds gedacht).
+    /// Ein echtes SDK registriert spaeter eigene IRewardedAds und IPurchases ueber Register, vor Init.
+    /// </summary>
+    public static class MonetizationRuntime
+    {
+        static IRewardedAds ads;
+        static IPurchases purchases;
+        static string dir;
+
+        public static OfflineAdController OfflineAd { get; private set; }
+        public static PurchaseController Purchases { get; private set; }
+        public static IRewardedAds Ads { get { return ads; } }
+        public static bool UsesFake { get; private set; }
+
+        /// <summary>Echte Dienste setzen. null laesst den Standard (Null oder Fake) stehen.</summary>
+        public static void Register(IRewardedAds rewardedAds, IPurchases store)
+        {
+            if (rewardedAds != null) ads = rewardedAds;
+            if (store != null) purchases = store;
+        }
+
+        public static void Init(string saveDir, Func<GameState> state)
+        {
+            dir = saveDir;
+            if (ads == null || purchases == null)
+            {
+#if GATEWRIGHT_FAKE_STORE
+                if (ads == null) ads = new FakeRewardedAds();
+                if (purchases == null) purchases = new FakePurchases();
+                UsesFake = true;
+#else
+                if (ads == null) ads = new NullRewardedAds();
+                if (purchases == null) purchases = new NullPurchases();
+#endif
+            }
+            OfflineAd = new OfflineAdController(state, ads);
+            Purchases = new PurchaseController(purchases, Entitlements.Load(dir), delegate (Entitlements e) { e.Save(dir); });
+        }
+
+        public static void OnOfflineReport(OfflineReport report)
+        {
+            if (OfflineAd != null) OfflineAd.OnOfflineReport(report);
+        }
+
+        /// <summary>Knopf im Shop gedrueckt. Tut nichts, wenn der Eintrag gerade nicht moeglich ist.</summary>
+        public static void OnShopButton(string id, Action changed)
+        {
+            if (id == AdPlacements.OfflineDouble)
+            {
+                if (OfflineAd != null) OfflineAd.Request(delegate (OfflineAdOutcome o) { if (changed != null) changed(); });
+                return;
+            }
+            if (Purchases != null) Purchases.Buy(id, delegate (string pid, PurchaseResult r) { if (changed != null) changed(); });
+        }
+    }
+}

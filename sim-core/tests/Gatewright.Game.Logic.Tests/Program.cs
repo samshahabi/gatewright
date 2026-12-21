@@ -246,6 +246,7 @@ static class Program
         Gatewright.Game.Logic.Tests.EraResetFlowTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
         Gatewright.Game.Logic.Tests.UiLogicTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
         Gatewright.Game.Logic.Tests.ArtTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
+        Gatewright.Game.Logic.Tests.MonetizationTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
         return T.Summary();
     }
 }

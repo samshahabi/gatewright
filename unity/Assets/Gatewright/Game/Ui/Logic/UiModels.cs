@@ -323,6 +323,9 @@ namespace Gatewright.Game
 
     public enum ShopEntryKind { Iap = 0, RewardedAd = 1 }
 
+    /// <summary>Zustand eines Shop Eintrags. Placeholder = kein Dienst angebunden oder nicht bereit.</summary>
+    public enum ShopEntryState { Placeholder = 0, Available = 1, Owned = 2, Unavailable = 3, Pending = 4 }
+
     /// <summary>Ein Eintrag im Shop. Nur Struktur: kein Preis, kein echter Kauf.</summary>
     public sealed class ShopEntry
     {
@@ -332,13 +335,16 @@ namespace Gatewright.Game
         public string Body;
         public string StatusText;
         public string ButtonText;
-        /// <summary>Platzhalter: immer false, bis Kauf und Werbung angebunden sind.</summary>
+        /// <summary>Platzhalter: immer false. Mit bereitem Dienst nur true, wenn Kauf oder Werbung wirklich moeglich ist.</summary>
         public bool ButtonEnabled;
         public bool IsPlaceholder;
         /// <summary>Werbung ist immer freiwillig.</summary>
         public bool Voluntary;
         /// <summary>Gibt Premium Waehrung. Fuer Werbung nie erlaubt.</summary>
         public bool GrantsPremium;
+        public ShopEntryState State;
+        /// <summary>Preis nur, wenn der Dienst einen liefert. Sonst null (die Fake Implementierung liefert keinen).</summary>
+        public string PriceText;
     }
 
     /// <summary>Regeln der Economy fuer Shop Eintraege (siehe CLAUDE.md).</summary>
@@ -356,11 +362,11 @@ namespace Gatewright.Game
     /// <summary>Inhalt des Shop Tabs. Reine Platzhalter, keine Preise, keine Kaeufe.</summary>
     public sealed class ShopPageModel
     {
-        public const string NoAdsId = "no_ads";
+        public const string NoAdsId = ProductIds.NoAds;
         /// <summary>Werbung hebt die Offline Obergrenze von OffCapH auf AdCapH (GatewrightParams).</summary>
-        public const string OfflineDoubleId = "offline_double_ad";
-        public const string StarterId = "starter_pack";
-        public const string SupporterId = "supporter_pack";
+        public const string OfflineDoubleId = AdPlacements.OfflineDouble;
+        public const string StarterId = ProductIds.StarterPack;
+        public const string SupporterId = ProductIds.SupporterPack;
 
         public string Title;
         public string NoticeText;
@@ -401,6 +407,81 @@ namespace Gatewright.Game
                 Iap(SupporterId, GameTexts.ShopSupporterTitle, GameTexts.ShopSupporterBody),
             };
             return m;
+        }
+
+        /// <summary>
+        /// Wie Create(), aber Status und Knoepfe kommen aus den Diensten. Ohne bereiten Dienst bleibt der Platzhalter.
+        /// Ein Preis erscheint nur, wenn der Dienst einen liefert. Texte und Regeln bleiben gleich.
+        /// </summary>
+        public static ShopPageModel Create(PurchaseController purchases, OfflineAdController offlineAd)
+        {
+            ShopPageModel m = Create();
+            foreach (ShopEntry e in m.Entries)
+            {
+                if (e.Kind == ShopEntryKind.Iap) ApplyPurchase(e, purchases);
+                else if (e.Id == OfflineDoubleId) ApplyOfflineAd(e, offlineAd);
+            }
+            return m;
+        }
+
+        static void ApplyPurchase(ShopEntry e, PurchaseController pc)
+        {
+            if (pc == null || pc.Store == null || !pc.Store.IsReady) return;
+            e.IsPlaceholder = false;
+            ProductInfo info = pc.Store.GetProduct(e.Id);
+            ProductStatus st = info == null ? ProductStatus.Unavailable : info.Status;
+            if (pc.Entitlements.Has(e.Id)) st = ProductStatus.Owned;
+            else if (pc.BusyId == e.Id) st = ProductStatus.Pending;
+            e.PriceText = info != null && st == ProductStatus.Available && !string.IsNullOrEmpty(info.PriceText) ? info.PriceText : null;
+            switch (st)
+            {
+                case ProductStatus.Available:
+                    e.State = ShopEntryState.Available;
+                    e.StatusText = GameTexts.ShopStatusAvailable;
+                    e.ButtonText = GameTexts.ShopButtonBuy;
+                    e.ButtonEnabled = pc.CanBuy(e.Id);
+                    break;
+                case ProductStatus.Owned:
+                    e.State = ShopEntryState.Owned;
+                    e.StatusText = GameTexts.ShopStatusOwned;
+                    e.ButtonText = GameTexts.ShopButtonOwned;
+                    break;
+                case ProductStatus.Pending:
+                    e.State = ShopEntryState.Pending;
+                    e.StatusText = GameTexts.ShopStatusPending;
+                    e.ButtonText = GameTexts.ShopButtonWait;
+                    break;
+                default:
+                    e.State = ShopEntryState.Unavailable;
+                    e.StatusText = GameTexts.ShopStatusUnavailable;
+                    e.ButtonText = GameTexts.ShopButtonLocked;
+                    break;
+            }
+        }
+
+        static void ApplyOfflineAd(ShopEntry e, OfflineAdController c)
+        {
+            if (c == null || !c.ServiceReady) return;
+            e.IsPlaceholder = false;
+            if (c.IsShowing)
+            {
+                e.State = ShopEntryState.Pending;
+                e.StatusText = GameTexts.ShopStatusAdShowing;
+                e.ButtonText = GameTexts.ShopButtonWait;
+            }
+            else if (c.CanShow)
+            {
+                e.State = ShopEntryState.Available;
+                e.StatusText = GameTexts.ShopStatusAdReady;
+                e.ButtonText = GameTexts.ShopButtonWatch;
+                e.ButtonEnabled = true;
+            }
+            else
+            {
+                e.State = ShopEntryState.Unavailable;
+                e.StatusText = GameTexts.ShopStatusAdNoOffer;
+                e.ButtonText = GameTexts.ShopButtonWatch;
+            }
         }
 
         static ShopEntry Iap(string id, string title, string body)
