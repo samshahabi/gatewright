@@ -173,6 +173,76 @@ static class Program
         Console.WriteLine("Hilfe: " + GameTexts.Help(60, 50));
         var sentences = GameTexts.Help(60, 50).Split(new[] { ". " }, StringSplitOptions.RemoveEmptyEntries).Length;
         T.Eq("Hilfe Saetze", 6, sentences);
+
+        // ---- Neu: Willkommen Fenster ----
+        var w1 = WelcomeModel.Create(1.0 / 60, 1.0 / 60 * 0.4, 0, 0, false, false, 4, false);
+        Console.WriteLine("--- Willkommen 1 Min ---\n" + w1.Body + "\n------");
+        T.True("Welcome zeigt Abwesend", w1.Body.StartsWith("Abwesend: 1 Min."));
+        T.True("Welcome ohne Angerechnet", !w1.Body.Contains("Angerechnet"));
+        T.True("Welcome Gold +0", w1.Body.Contains("Gold: +0"));
+        T.True("Welcome Wellen 0 ohne Zeile", !w1.Body.Contains("Wellen") && !w1.ShowWavesLine);
+        T.Eq("Welcome Gold 0 ohne Manager Hinweis", "Kein Gold verdient. Ein Manager lässt einen Betrieb auch offline arbeiten.", w1.HintText);
+        T.True("Welcome Hinweis im Body", w1.Body.EndsWith(w1.HintText));
+        var w2 = WelcomeModel.Create(1.0 / 60, 0.01, 0, 0, false, false, 4, true);
+        T.Eq("Welcome Gold 0 mit Manager kein Hinweis", "", w2.HintText);
+        T.Eq("Welcome Gold 0 mit Manager Body", "Abwesend: 1 Min.\nGold: +0", w2.Body);
+        var w3 = WelcomeModel.Create(2, 0.8, 500, 3, false, false, 4, false);
+        T.True("Welcome Wellen Zeile", w3.ShowWavesLine && w3.Body.Contains("Wellen: +3"));
+        T.Eq("Welcome Gold ueber 0 kein Hinweis", "", w3.HintText);
+        var w4 = WelcomeModel.Create(10, 4, 500, 3, true, false, 4, true);
+        T.Eq("Welcome Cap 4", "Maximum erreicht: Mehr als 4 Std. werden nicht angerechnet.", w4.HintText);
+        var w5 = WelcomeModel.Create(10, 8, 500, 3, true, false, 8, true);
+        T.True("Welcome Cap 8 mit Werbung", w5.Body.Contains("Mehr als 8 Std. werden nicht angerechnet."));
+        var w6 = WelcomeModel.Create(0.5, 0.2, 0, 0, false, true, 4, false);
+        T.True("Welcome Uhr zurueck", w6.Body.StartsWith("Die Uhr wurde") && w6.HintText == "" && !w6.ShowWavesLine);
+        T.True("Welcome alte Signatur gibt gleiche Zeilen", WelcomeModel.Create(2, 0.8, 500, 3, false, false, 4).Body == w3.Body);
+
+        // ---- Neu: Einstiegs Hinweis ----
+        var hs = new GameState(new GatewrightParams(), new EraParams()); hs.PlayerMode = true;
+        T.Eq("Hinweis Startzustand leer", "", NextStepHint.Get(hs));
+        T.Eq("Hinweis null", "", NextStepHint.Get(null));
+        hs.Own[0] = 0;
+        T.Eq("Hinweis Prio 1 erster Betrieb", "Kaufe deinen ersten Betrieb, den Bauernhof.", NextStepHint.Get(hs));
+        hs.Own[0] = 1; hs.Gold = hs.CostBusiness(1);
+        T.Eq("Hinweis Prio 2 Steinbruch", "Kaufe den Steinbruch. Er bringt deutlich mehr Gold.", NextStepHint.Get(hs));
+        hs.Gold = hs.CostBusiness(1) - 1;
+        T.Eq("Hinweis Steinbruch nicht bezahlbar", "", NextStepHint.Get(hs));
+        hs.Own[1] = 1; hs.Gold = hs.CostManager(0);
+        T.Eq("Hinweis Prio 2 Manager", "Kaufe einen Manager. Er arbeitet auch offline.", NextStepHint.Get(hs));
+        hs.Gold = hs.CostManager(0) - 1;
+        T.Eq("Hinweis Manager nicht bezahlbar", "", NextStepHint.Get(hs));
+        hs.Mgr[0] = true; hs.Gold = 1e9;
+        T.True("Hinweis Manager schon gekauft: kein Manager Text", !NextStepHint.Get(hs).Contains("Manager"));
+        // Verteidigung: Wellen hochsetzen bis Gefahr ueber 50 Prozent
+        var hd = new GameState(new GatewrightParams(), new EraParams()); hd.PlayerMode = true;
+        hd.Own[1] = 1; hd.Mgr[0] = true; hd.Gold = 0;
+        int wv = 0; while (wv < 400 && hd.DangerNextWave() <= 0.5) { hd.Wave = ++wv; }
+        Console.WriteLine("Gefahr Welle " + wv + ": " + hd.DangerNextWave());
+        T.True("Hinweis Test: Gefahr ueber 0,5 erreicht", hd.DangerNextWave() > 0.5);
+        T.Eq("Hinweis Prio 3 Verteidigung", "Die nächste Welle wird gefährlich. Baue die Verteidigung aus.", NextStepHint.Get(hd));
+        hd.Lw = 1; hd.Lt = 0; hd.Lg = 0;
+        T.True("Hinweis Verteidigung Stufe 1: kein Verteidigungs Text", !NextStepHint.Get(hd).Contains("Verteidigung"));
+        // Reset moeglich
+        var hp = new GameState(new GatewrightParams(), new EraParams()); hp.PlayerMode = true;
+        hp.Own = new[] { 9999, 9999, 9999, 9999, 9999 }; hp.Mgr = new[] { true, true, true, true, true };
+        hp.Lw = hp.Lt = hp.Lg = 5; hp.EarnA = 1e30; hp.BossDone = hp.TargetEra();
+        T.True("Hinweis Test: Reset moeglich", hp.CanPrestige());
+        T.Eq("Hinweis Prio 4 Reset", "Ein Ära Reset ist möglich. Er bringt dauerhaft Siegel.", NextStepHint.Get(hp));
+        var hpDef = ViewModelBuilder.Build(hp, 0);
+        T.Eq("HUD HintText gleich NextStepHint", NextStepHint.Get(hp), hpDef.HintText);
+        T.Eq("HUD HintText Start", "", ViewModelBuilder.Build(new GameState(new GatewrightParams(), new EraParams()), 0).HintText);
+        hs.Own[0] = 0;
+        T.Eq("HUD HintText erster Betrieb", NextStepHint.Get(hs), ViewModelBuilder.Build(hs, 0).HintText);
+        foreach (var hx in new[] { hs, hd, hp })
+            T.True("Hinweis ohne Gedankenstrich", !NextStepHint.Get(hx).Contains("\u2013") && !NextStepHint.Get(hx).Contains("\u2014") && !NextStepHint.Get(hx).Contains("-"));
+
+        // ---- Neu: Prestige Erklaerung ----
+        var pm = PrestigeModel.Create(3, 10, false, false, false, 2);
+        T.True("Prestige Erklaerung zwei Saetze", pm.ExplainText.Split(new[] { ". " }, StringSplitOptions.RemoveEmptyEntries).Length == 2);
+        T.Eq("Prestige Hinweis unveraendert", "Boss der Ära 2: offen\nMindeststufen der Betriebe: offen", pm.HintText);
+        Gatewright.Game.Logic.Tests.FxMathTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
+        Gatewright.Game.Logic.Tests.VillageTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
+        Gatewright.Game.Logic.Tests.UiLogicTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
         return T.Summary();
     }
 }

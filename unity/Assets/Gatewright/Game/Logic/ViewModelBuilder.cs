@@ -27,6 +27,30 @@ namespace Gatewright.Game
         public BusinessRowModel[] Businesses;
         public DefenseRowModel[] Defense;
         public PrestigeModel Prestige;
+
+        /// <summary>Kurzer naechster Schritt (leer, wenn keiner).</summary>
+        public string HintText = "";
+    }
+
+    /// <summary>Tutorial light: nennt den naechsten sinnvollen Schritt. Liest nur den GameState.</summary>
+    public static class NextStepHint
+    {
+        public static string Get(GameState g)
+        {
+            if (g == null) return "";
+            if (g.Own[0] <= 0) return "Kaufe deinen ersten Betrieb, den Bauernhof.";
+            if (g.Own[1] <= 0 && g.Gold >= g.CostBusiness(1)) return "Kaufe den Steinbruch. Er bringt deutlich mehr Gold.";
+            bool anyMgr = false;
+            for (int i = 0; i < 5; i++) if (g.Mgr[i]) { anyMgr = true; break; }
+            if (!anyMgr)
+            {
+                for (int i = 0; i < 5; i++)
+                    if (g.Own[i] > 0 && g.Gold >= g.CostManager(i)) return "Kaufe einen Manager. Er arbeitet auch offline.";
+            }
+            if (g.Lw + g.Lt + g.Lg == 0 && g.DangerNextWave() > 0.5) return "Die nächste Welle wird gefährlich. Baue die Verteidigung aus.";
+            if (g.CanPrestige()) return "Ein Ära Reset ist möglich. Er bringt dauerhaft Siegel.";
+            return "";
+        }
     }
 
     /// <summary>Baut das HudModel aus dem GameState. Liest nur, aendert nichts. Kein UnityEngine.</summary>
@@ -87,6 +111,7 @@ namespace Gatewright.Game
             m.Defense[2] = DefenseRowModel.Create(2, GameTexts.DefenseNames[2], g.Lg, g.CostDefense(DefenseKind.Guard), g.Gold,
                 "Senkt den Schaden an der Mauer");
 
+            m.HintText = NextStepHint.Get(g);
             int gain = g.Gain(RunDays(g));
             m.Prestige = PrestigeModel.Create(g.Meta, gain, g.CanPrestige(), g.BossDone >= g.TargetEra(), g.BizOk(), g.TargetEra() + 1);
             return m;

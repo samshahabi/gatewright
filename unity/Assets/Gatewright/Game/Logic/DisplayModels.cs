@@ -112,6 +112,8 @@ namespace Gatewright.Game
         public string GainText;
         public string HintText;
         public bool CanReset;
+        /// <summary>Zwei kurze Saetze: was ein Aera Reset bringt und was bleibt.</summary>
+        public string ExplainText;
 
         public static PrestigeModel Create(double seals, int gainAtReset, bool canPrestige, bool bossDone, bool businessesOk, int targetEraNumber)
         {
@@ -119,6 +121,7 @@ namespace Gatewright.Game
             m.SealText = "Siegel " + NumberFormat.Format(seals);
             m.GainText = "Gewinn bei Reset: +" + NumberFormat.Format(gainAtReset);
             m.CanReset = canPrestige;
+            m.ExplainText = GameTexts.PrestigeExplain();
             if (canPrestige)
             {
                 m.HintText = "Bereit. Der Reset startet einen neuen Lauf.";
@@ -136,6 +139,10 @@ namespace Gatewright.Game
     {
         public string Title;
         public string Body;
+        /// <summary>Zeigt die Zeile "Wellen: +N" (nur bei N groesser 0).</summary>
+        public bool ShowWavesLine;
+        /// <summary>Hinweis (Cap oder kein Gold), leer wenn keiner. Ist auch am Ende von Body enthalten.</summary>
+        public string HintText = "";
 
         /// <summary>Soll das Fenster gezeigt werden? Erst ab einer Minute Abwesenheit oder bei zurueckgestellter Uhr.</summary>
         public static bool ShouldShow(double hoursReal, bool clockWentBackwards)
@@ -145,7 +152,13 @@ namespace Gatewright.Game
             return hoursReal * 3600.0 >= 60.0;
         }
 
+        /// <summary>Alte Signatur: wie die neue, mit hasManager = true (kein Hinweis "Kein Gold verdient").</summary>
         public static WelcomeModel Create(double hoursReal, double hoursCredited, double gold, int waves, bool capped, bool clockWentBackwards, double capHours)
+        {
+            return Create(hoursReal, hoursCredited, gold, waves, capped, clockWentBackwards, capHours, true);
+        }
+
+        public static WelcomeModel Create(double hoursReal, double hoursCredited, double gold, int waves, bool capped, bool clockWentBackwards, double capHours, bool hasManager)
         {
             var m = new WelcomeModel();
             m.Title = "Willkommen zurück";
@@ -157,13 +170,23 @@ namespace Gatewright.Game
             else
             {
                 s.Append("Abwesend: ").Append(NumberFormat.Hours(hoursReal)).Append('\n');
-                s.Append("Angerechnet: ").Append(NumberFormat.Hours(hoursCredited)).Append('\n');
-                s.Append("Gold: +").Append(NumberFormat.Format(gold)).Append('\n');
-                s.Append("Wellen: +").Append(NumberFormat.Whole(waves));
+                s.Append("Gold: +").Append(NumberFormat.Format(gold));
+                if (waves > 0)
+                {
+                    m.ShowWavesLine = true;
+                    s.Append('\n').Append("Wellen: +").Append(NumberFormat.Whole(waves));
+                }
+                string hint = "";
                 if (capped)
                 {
-                    s.Append("\n\nMaximum erreicht: Mehr als ").Append(NumberFormat.Hours(capHours)).Append(" werden nicht angerechnet.");
+                    hint = "Maximum erreicht: Mehr als " + NumberFormat.Hours(capHours) + " werden nicht angerechnet.";
                 }
+                else if (!hasManager && NumberFormat.Format(gold) == "0")
+                {
+                    hint = "Kein Gold verdient. Ein Manager lässt einen Betrieb auch offline arbeiten.";
+                }
+                m.HintText = hint;
+                if (hint.Length > 0) s.Append("\n\n").Append(hint);
             }
             m.Body = s.ToString();
             return m;

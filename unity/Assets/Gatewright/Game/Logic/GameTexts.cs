@@ -1,7 +1,7 @@
 namespace Gatewright.Game
 {
     /// <summary>Alle Anzeigetexte an einer Stelle (Deutsch, keine Gedankenstriche).</summary>
-    public static class GameTexts
+    public static partial class GameTexts
     {
         public static readonly string[] BusinessNames = { "Bauernhof", "Steinbruch", "Schmiede", "Markthalle", "Burgfried" };
         public static readonly string[] DefenseNames = { "Mauer", "Türme", "Garde" };
@@ -25,6 +25,13 @@ namespace Gatewright.Game
         {
             return "Gold, Betriebe, Verteidigung und Wellen starten neu.\n"
                 + "Du erhältst etwa " + NumberFormat.Format(expectedGain) + " Siegel. Siegel bleiben dauerhaft erhalten.";
+        }
+
+        /// <summary>Zwei kurze Saetze fuer das Prestige Panel.</summary>
+        public static string PrestigeExplain()
+        {
+            return "Ein Ära Reset startet einen neuen Lauf und bringt Siegel, die dein Einkommen dauerhaft erhöhen. "
+                + "Du behältst die Siegel, alles andere startet neu.";
         }
 
         public static string PrestigeDoneBanner(int gain)

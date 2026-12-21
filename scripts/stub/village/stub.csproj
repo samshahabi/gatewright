@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Typ und Tippfehler Pruefung (village) gegen eine handgeschriebene Unity Attrappe. Beweist nicht, dass die echten Unity Signaturen so aussehen. -->
+  <PropertyGroup><OutputType>Library</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>9.0</LangVersion><Nullable>disable</Nullable><ImplicitUsings>disable</ImplicitUsings><NoWarn>CS0649;CS0169;CS0414</NoWarn><EnableDefaultCompileItems>false</EnableDefaultCompileItems><TreatWarningsAsErrors>false</TreatWarningsAsErrors></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../sim-core/src/Gatewright.Core/**/*.cs" Exclude="../../../sim-core/src/Gatewright.Core/obj/**;../../../sim-core/src/Gatewright.Core/bin/**" />
+    <Compile Include="../../../unity/Assets/Gatewright/Game/**/*.cs" Exclude="../../../unity/Assets/Gatewright/Game/Ui/**" />
+    <Compile Include="Stub.cs" />
+  </ItemGroup>
+</Project>

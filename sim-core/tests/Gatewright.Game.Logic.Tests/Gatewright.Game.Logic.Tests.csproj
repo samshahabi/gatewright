@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../../unity/Assets/Gatewright/Game/Logic/*.cs" />
+    <Compile Include="../../../unity/Assets/Gatewright/Game/Ui/Logic/*.cs" />
     <ProjectReference Include="../../src/Gatewright.Core/Gatewright.Core.csproj" />
   </ItemGroup>
 </Project>

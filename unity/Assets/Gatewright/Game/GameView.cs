@@ -7,6 +7,9 @@ namespace Gatewright.Game
 {
     internal sealed class RowParts
     {
+        public RectTransform Root;
+        public CardParts Badge;
+        public Text BadgeLetter;
         public Text Name;
         public Text Level;
         public Text Info;
@@ -17,13 +20,19 @@ namespace Gatewright.Game
     /// <summary>
     /// Baut die gesamte Oberflaeche per Code und zeigt ein HudModel an.
     /// Aendert die Simulation nie selbst, alle Aktionen laufen ueber den GameRunner.
+    /// Stil: Festung aus Stein und Gold. Hochformat, Referenz 1080 x 1920, Safe Area bleibt erhalten.
+    /// Reihenfolge von oben: Kopf (Gold, Einkommen, Menue), Statuskarte (Welle, Gefahr, Mauer), Liste, Ära Reset Karte unten.
     /// </summary>
     internal sealed class GameView
     {
-        const float HeaderH = 230f;
-        const float StatusH = 336f;
-        const float PrestigeH = 260f;
-        const float Gap = 12f;
+        const float HeaderH = 214f;
+        const float StatusTop = HeaderH + 16f;
+        const float StatusH = 332f;
+        const float ListTop = StatusTop + StatusH + 12f;
+        const float PrestigeIdleH = 214f;
+        const float PrestigeReadyH = 306f;
+        const float PrestigeBottom = 14f;
+        const float RowH = 282f;
 
         readonly GameRunner _runner;
 
@@ -32,6 +41,11 @@ namespace Gatewright.Game
         Rect _lastSafe;
         int _lastW;
         int _lastH;
+
+        RectTransform _goldAnchor;
+        RectTransform _waveAnchor;
+        RectTransform _wallAnchor;
+        RectTransform _effectLayer;
 
         Text _gold;
         Text _income;
@@ -43,17 +57,24 @@ namespace Gatewright.Game
         Text _fallsText;
         BarParts _waveBar;
         BarParts _dangerBar;
+        CardParts _statusCard;
         ButtonParts _speedBtn;
         ButtonParts _menuBtn;
         ButtonParts _prestigeBtn;
+        CardParts _prestigeCard;
+        RectTransform _scrollRt;
         Text _sealText;
         Text _gainText;
         Text _hintText;
+        GameObject _tipBox;
+        Text _tipText;
+        int _prestigeState = -1;
+        bool _prestigeReady;
         RowParts[] _biz = new RowParts[5];
         RowParts[] _def = new RowParts[3];
 
         GameObject _banner;
-        Image _bannerBg;
+        CardParts _bannerCard;
         Text _bannerText;
         float _bannerUntil;
         int _lastFalls;
@@ -70,6 +91,31 @@ namespace Gatewright.Game
         public GameView(GameRunner runner)
         {
             _runner = runner;
+        }
+
+        // ------------------------------------------------------------ Anker fuer Effekte (nur lesen)
+
+        /// <summary>Kasten um Muenze und Goldzahl im Kopf.</summary>
+        public RectTransform GoldAnchor { get { return _goldAnchor; } }
+        /// <summary>Zeile Mauer in der Statuskarte (Symbol und Text).</summary>
+        public RectTransform WallAnchor { get { return _wallAnchor; } }
+        /// <summary>Wellenbalken in der Statuskarte.</summary>
+        public RectTransform WaveAnchor { get { return _waveAnchor; } }
+        /// <summary>Leere Ebene ganz oben im Canvas, ueber allem, ohne Grafik, faengt keine Eingaben ab.</summary>
+        public Transform EffectLayer { get { return _effectLayer; } }
+
+        /// <summary>Karte des Betriebs i (0 bis 4) oder null.</summary>
+        public RectTransform GetBusinessRow(int i)
+        {
+            if (i < 0 || i >= _biz.Length || _biz[i] == null) return null;
+            return _biz[i].Root;
+        }
+
+        /// <summary>Karte der Verteidigung i (0 bis 2) oder null.</summary>
+        public RectTransform GetDefenseRow(int i)
+        {
+            if (i < 0 || i >= _def.Length || _def[i] == null) return null;
+            return _def[i].Root;
         }
 
         // ------------------------------------------------------------ Aufbau
@@ -91,7 +137,7 @@ namespace Gatewright.Game
             RectTransform canvasRt = _canvasGo.GetComponent<RectTransform>();
 
             // Hintergrund ueber den ganzen Bildschirm, auch hinter Notch und Home Balken.
-            Image bg = UiKit.NewImage("Background", canvasRt, UiKit.ColBg);
+            Image bg = UiKit.NewStoneBackground("Background", canvasRt, UiKit.ColBg);
             UiKit.Stretch(bg.rectTransform, 0f);
 
             _safe = UiKit.NewRect("SafeArea", canvasRt);
@@ -108,10 +154,30 @@ namespace Gatewright.Game
             BuildHelp(canvasRt);
             BuildWelcome(canvasRt);
             BuildConfirm(canvasRt);
+
+            // Effektebene zuletzt, damit sie ueber allem liegt. Ohne Grafik, also ohne Raycast.
+            _effectLayer = UiKit.NewRect("EffectLayer", canvasRt);
+            UiKit.Stretch(_effectLayer, 0f);
+            _effectLayer.SetAsLastSibling();
+
+            ApplyPrestigeLayout(false);
         }
 
         void BuildHeader(RectTransform parent)
         {
+            // Steinplatte, reicht nach oben ueber die Safe Area hinaus (hinter die Notch).
+            Image slab = UiKit.NewImage("HeaderSlab", parent, UiKit.ColHeader);
+            slab.raycastTarget = false;
+            RectTransform sr = slab.rectTransform;
+            sr.anchorMin = new Vector2(0f, 1f);
+            sr.anchorMax = new Vector2(1f, 1f);
+            sr.pivot = new Vector2(0.5f, 1f);
+            sr.offsetMin = new Vector2(0f, -HeaderH);
+            sr.offsetMax = new Vector2(0f, 600f);
+            Image line = UiKit.NewImage("GoldLine", sr, UiKit.ColHeaderLine);
+            line.raycastTarget = false;
+            UiKit.BottomSlot(line.rectTransform, 0f, 1f, 0f, 3f, 0f, 0f);
+
             RectTransform header = UiKit.NewRect("Header", parent);
             header.anchorMin = new Vector2(0f, 1f);
             header.anchorMax = new Vector2(1f, 1f);
@@ -119,53 +185,92 @@ namespace Gatewright.Game
             header.offsetMin = new Vector2(0f, -HeaderH);
             header.offsetMax = Vector2.zero;
 
-            Text label = UiKit.NewText("GoldLabel", header, "Gold", 32, UiKit.ColMuted, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(label.rectTransform, 0f, 0.62f, 16f, 40f, 32f, 0f);
-            _gold = UiKit.NewText("Gold", header, "0", 92, UiKit.ColWarn, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_gold.rectTransform, 0f, 0.62f, 54f, 110f, 32f, 0f);
-            _income = UiKit.NewText("Income", header, "+0/s", 42, UiKit.ColText, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_income.rectTransform, 0f, 0.62f, 166f, 52f, 32f, 0f);
+            // Gold: Muenze und grosse Zahl.
+            RectTransform goldBox = UiKit.NewRect("GoldBox", header);
+            UiKit.TopSlot(goldBox, 0f, 1f, 18f, 128f, 28f, 200f);
+            _goldAnchor = goldBox;
 
-            _menuBtn = UiKit.NewButton("MenuButton", header, "Menü", 38, UiKit.ColNeutral);
-            UiKit.Fixed(_menuBtn.Bg.rectTransform, new Vector2(1f, 1f), new Vector2(220f, 90f), new Vector2(-24f, -20f));
+            Image coinOuter = UiKit.NewCircle("CoinOuter", goldBox, new Color(0.62f, 0.45f, 0.12f, 1f));
+            UiKit.Fixed(coinOuter.rectTransform, new Vector2(0f, 0.5f), new Vector2(80f, 80f), Vector2.zero);
+            Image coinInner = UiKit.NewCircle("CoinInner", coinOuter.transform, UiKit.ColGold);
+            UiKit.Stretch(coinInner.rectTransform, 9f);
+            Image coinShine = UiKit.NewCircle("CoinShine", coinInner.transform, new Color(1f, 0.93f, 0.62f, 0.55f));
+            UiKit.Fixed(coinShine.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(22f, 22f), new Vector2(-7f, 8f));
+
+            _gold = UiKit.NewFitText("Gold", goldBox, "0", 104, 44, UiKit.ColGold, TextAnchor.MiddleLeft, true);
+            _gold.rectTransform.anchorMin = Vector2.zero;
+            _gold.rectTransform.anchorMax = Vector2.one;
+            _gold.rectTransform.offsetMin = new Vector2(100f, 0f);
+            _gold.rectTransform.offsetMax = Vector2.zero;
+            Shadow sh = _gold.gameObject.AddComponent<Shadow>();
+            sh.effectColor = new Color(0f, 0f, 0f, 0.55f);
+            sh.effectDistance = new Vector2(0f, -4f);
+
+            _income = UiKit.NewFitText("Income", header, "+0/s", 46, 28, UiKit.ColGoldDim, TextAnchor.MiddleLeft, true);
+            UiKit.TopSlot(_income.rectTransform, 0f, 1f, 148f, 54f, 128f, 200f);
+
+            _menuBtn = UiKit.NewButton("MenuButton", header, "Menü", 40, UiKit.ColNeutral);
+            UiKit.Fixed(_menuBtn.Root, new Vector2(1f, 1f), new Vector2(160f, 120f), new Vector2(-24f, -26f));
             _menuBtn.Button.onClick.AddListener(OnMenuClicked);
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            _speedBtn = UiKit.NewButton("SpeedButton", header, "Zeit x1", 36, UiKit.ColNeutral);
-            UiKit.Fixed(_speedBtn.Bg.rectTransform, new Vector2(1f, 1f), new Vector2(220f, 90f), new Vector2(-24f, -120f));
-            _speedBtn.Button.onClick.AddListener(OnSpeedClicked);
-#endif
         }
 
         void BuildStatus(RectTransform parent)
         {
-            Image card = UiKit.NewImage("Status", parent, UiKit.ColCard);
-            RectTransform rt = card.rectTransform;
+            _statusCard = UiKit.NewCard("Status", parent, 30, UiKit.ColCard, UiKit.ColCardBorder, true);
+            RectTransform rt = _statusCard.Root;
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
-            rt.offsetMin = new Vector2(24f, -(HeaderH + StatusH));
-            rt.offsetMax = new Vector2(-24f, -HeaderH);
+            rt.offsetMin = new Vector2(24f, -(StatusTop + StatusH));
+            rt.offsetMax = new Vector2(-24f, -StatusTop);
 
-            _waveText = UiKit.NewText("Wave", rt, "Welle 1", 46, UiKit.ColText, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_waveText.rectTransform, 0f, 0.5f, 12f, 56f, 24f, 0f);
-            _eraText = UiKit.NewText("Era", rt, "Ära 1", 40, UiKit.ColMuted, TextAnchor.MiddleRight);
-            UiKit.TopSlot(_eraText.rectTransform, 0.5f, 1f, 12f, 56f, 0f, 24f);
+            _waveText = UiKit.NewFitText("Wave", rt, "Welle 1", 54, 32, UiKit.ColText, TextAnchor.MiddleLeft, true);
+            UiKit.TopSlot(_waveText.rectTransform, 0f, 0.62f, 16f, 62f, 28f, 0f);
+
+            CardParts chip = UiKit.NewCard("EraChip", rt, 26, new Color(0.10f, 0.11f, 0.13f, 1f), UiKit.ColGoldDim, false);
+            UiKit.Fixed(chip.Root, new Vector2(1f, 1f), new Vector2(210f, 58f), new Vector2(-24f, -18f));
+            _eraText = UiKit.NewFitText("Era", chip.Root, "Ära 1", 36, 24, UiKit.ColGold, TextAnchor.MiddleCenter, true);
+            UiKit.Stretch(_eraText.rectTransform, 8f);
 
             _waveBar = UiKit.NewBar("WaveBar", rt);
-            UiKit.TopSlot(_waveBar.Bg.rectTransform, 0f, 1f, 76f, 28f, 24f, 24f);
-            _waveTime = UiKit.NewText("WaveTime", rt, "", 30, UiKit.ColMuted, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_waveTime.rectTransform, 0f, 1f, 110f, 40f, 24f, 24f);
+            UiKit.TopSlot(_waveBar.Root, 0f, 1f, 86f, 30f, 28f, 28f);
+            _waveAnchor = _waveBar.Root;
+            _waveTime = UiKit.NewFitText("WaveTime", rt, "", 32, 24, UiKit.ColMuted, TextAnchor.MiddleLeft, false);
+            UiKit.TopSlot(_waveTime.rectTransform, 0f, 1f, 120f, 40f, 28f, 28f);
 
-            _dangerText = UiKit.NewText("DangerText", rt, "", 32, UiKit.ColText, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_dangerText.rectTransform, 0f, 1f, 162f, 44f, 24f, 24f);
+            _dangerText = UiKit.NewFitText("DangerText", rt, "", 38, 26, UiKit.ColText, TextAnchor.MiddleLeft, true);
+            UiKit.TopSlot(_dangerText.rectTransform, 0f, 1f, 166f, 48f, 28f, 28f);
             _dangerBar = UiKit.NewBar("DangerBar", rt);
-            UiKit.TopSlot(_dangerBar.Bg.rectTransform, 0f, 1f, 210f, 28f, 24f, 24f);
+            UiKit.TopSlot(_dangerBar.Root, 0f, 1f, 216f, 30f, 28f, 28f);
 
-            _wallText = UiKit.NewText("Wall", rt, "", 36, UiKit.ColText, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_wallText.rectTransform, 0f, 0.6f, 262f, 56f, 24f, 0f);
-            _fallsText = UiKit.NewText("Falls", rt, "", 30, UiKit.ColMuted, TextAnchor.MiddleRight);
-            UiKit.TopSlot(_fallsText.rectTransform, 0.6f, 1f, 262f, 56f, 0f, 24f);
+            Image divider = UiKit.NewImage("Divider", rt, new Color(1f, 1f, 1f, 0.07f));
+            divider.raycastTarget = false;
+            UiKit.TopSlot(divider.rectTransform, 0f, 1f, 260f, 2f, 28f, 28f);
+
+            RectTransform wallRow = UiKit.NewRect("WallRow", rt);
+            UiKit.TopSlot(wallRow, 0f, 1f, 270f, 54f, 28f, 28f);
+            _wallAnchor = wallRow;
+
+            // Mauer Symbol aus Rechtecken: Zinnen oben, Block darunter.
+            RectTransform icon = UiKit.NewRect("WallIcon", wallRow);
+            UiKit.Fixed(icon, new Vector2(0f, 0.5f), new Vector2(52f, 42f), Vector2.zero);
+            Color stone = new Color(0.62f, 0.60f, 0.54f, 1f);
+            for (int i = 0; i < 3; i++)
+            {
+                Image m = UiKit.NewImage("Merlon" + i, icon, stone);
+                m.raycastTarget = false;
+                UiKit.Fixed(m.rectTransform, new Vector2(0f, 1f), new Vector2(12f, 12f), new Vector2(i * 20f, 0f));
+            }
+            Image body = UiKit.NewRounded("Body", icon, 4, 1f, 0.75f, stone);
+            body.rectTransform.anchorMin = new Vector2(0f, 0f);
+            body.rectTransform.anchorMax = new Vector2(1f, 1f);
+            body.rectTransform.offsetMin = Vector2.zero;
+            body.rectTransform.offsetMax = new Vector2(0f, -14f);
+
+            _wallText = UiKit.NewFitText("Wall", wallRow, "", 38, 26, UiKit.ColText, TextAnchor.MiddleLeft, true);
+            UiKit.TopSlot(_wallText.rectTransform, 0f, 0.62f, 0f, 54f, 72f, 0f);
+            _fallsText = UiKit.NewFitText("Falls", wallRow, "", 32, 24, UiKit.ColMuted, TextAnchor.MiddleRight, false);
+            UiKit.TopSlot(_fallsText.rectTransform, 0.6f, 1f, 0f, 54f, 0f, 0f);
         }
 
         void BuildList(RectTransform parent)
@@ -173,8 +278,9 @@ namespace Gatewright.Game
             RectTransform scrollRt = UiKit.NewRect("Scroll", parent);
             scrollRt.anchorMin = Vector2.zero;
             scrollRt.anchorMax = Vector2.one;
-            scrollRt.offsetMin = new Vector2(0f, PrestigeH + Gap);
-            scrollRt.offsetMax = new Vector2(0f, -(HeaderH + StatusH + Gap));
+            scrollRt.offsetMin = new Vector2(0f, PrestigeBottom + PrestigeIdleH + 12f);
+            scrollRt.offsetMax = new Vector2(0f, -ListTop);
+            _scrollRt = scrollRt;
 
             Image viewportImg = UiKit.NewImage("Viewport", scrollRt, new Color(0f, 0f, 0f, 0f));
             RectTransform viewport = viewportImg.rectTransform;
@@ -189,8 +295,8 @@ namespace Gatewright.Game
             content.offsetMax = Vector2.zero;
 
             VerticalLayoutGroup vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
-            vlg.padding = new RectOffset(24, 24, 8, 24);
-            vlg.spacing = 14f;
+            vlg.padding = new RectOffset(24, 24, 6, 40);
+            vlg.spacing = 24f;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
@@ -207,56 +313,83 @@ namespace Gatewright.Game
             sr.movementType = ScrollRect.MovementType.Elastic;
             sr.scrollSensitivity = 40f;
 
+            BuildTip(content);
             AddSectionTitle(content, "Betriebe");
             for (int i = 0; i < 5; i++)
             {
-                _biz[i] = BuildRow(content, "Biz" + i, true, UiKit.ColBuy, i, false);
+                _biz[i] = BuildRow(content, "Biz" + i, true, UiKit.ColBuy, UiKit.ColGoldDim, i);
             }
             AddSectionTitle(content, "Verteidigung");
             for (int k = 0; k < 3; k++)
             {
-                _def[k] = BuildRow(content, "Def" + k, false, UiKit.ColDefense, k, true);
+                _def[k] = BuildRow(content, "Def" + k, false, UiKit.ColDefense, UiKit.ColWave, k);
             }
+        }
+
+        /// <summary>Eine Zeile mit dem naechsten Schritt, ganz oben in der Liste. Leer heisst ausgeblendet.</summary>
+        void BuildTip(RectTransform content)
+        {
+            CardParts card = UiKit.NewCard("Tip", content, 24, new Color(0.20f, 0.19f, 0.15f, 1f), UiKit.ColGoldDim, false);
+            LayoutElement le = card.Root.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = 108f;
+            le.minHeight = 108f;
+            _tipText = UiKit.NewFitText("Text", card.Root, "", 36, 26, UiKit.ColGoldLight, TextAnchor.MiddleLeft, false);
+            UiKit.Stretch(_tipText.rectTransform, 22f);
+            _tipBox = card.Root.gameObject;
+            _tipBox.SetActive(false);
         }
 
         void AddSectionTitle(RectTransform content, string title)
         {
-            Text t = UiKit.NewText("Title " + title, content, title, 44, UiKit.ColMuted, TextAnchor.LowerLeft);
-            LayoutElement le = t.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = 76f;
-            le.minHeight = 76f;
+            RectTransform box = UiKit.NewRect("Title " + title, content);
+            LayoutElement le = box.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = 72f;
+            le.minHeight = 72f;
+            Text t = UiKit.NewFitText("Text", box, title, 40, 28, UiKit.ColGoldDim, TextAnchor.LowerLeft, true);
+            UiKit.TopSlot(t.rectTransform, 0f, 0.7f, 0f, 62f, 8f, 0f);
+            Image line = UiKit.NewImage("Line", box, new Color(0.79f, 0.64f, 0.29f, 0.35f));
+            line.raycastTarget = false;
+            UiKit.BottomSlot(line.rectTransform, 0f, 1f, 0f, 2f, 8f, 8f);
         }
 
-        RowParts BuildRow(RectTransform content, string name, bool withManager, Color buyColor, int index, bool isDefense)
+        RowParts BuildRow(RectTransform content, string name, bool withManager, Color buyColor, Color accent, int index)
         {
-            Image card = UiKit.NewImage(name, content, UiKit.ColCard);
-            LayoutElement le = card.gameObject.AddComponent<LayoutElement>();
-            le.preferredHeight = withManager ? 216f : 160f;
-            le.minHeight = le.preferredHeight;
-            RectTransform rt = card.rectTransform;
+            CardParts card = UiKit.NewCard(name, content, 30, UiKit.ColCard, UiKit.ColCardBorder, true);
+            LayoutElement le = card.Root.gameObject.AddComponent<LayoutElement>();
+            le.preferredHeight = RowH;
+            le.minHeight = RowH;
+            RectTransform rt = card.Root;
 
             RowParts p = new RowParts();
-            p.Name = UiKit.NewText("Name", rt, "", 46, UiKit.ColText, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(p.Name.rectTransform, 0f, 0.5f, 14f, 60f, 24f, 0f);
-            p.Level = UiKit.NewText("Level", rt, "", 34, UiKit.ColWarn, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(p.Level.rectTransform, 0f, 0.5f, 78f, 48f, 24f, 0f);
-            p.Info = UiKit.NewText("Info", rt, "", 30, UiKit.ColMuted, TextAnchor.UpperLeft);
-            UiKit.TopSlot(p.Info.rectTransform, 0f, 0.5f, 128f, 80f, 24f, 0f);
+            p.Root = rt;
+
+            p.Badge = UiKit.NewCard("Badge", rt, 24, new Color(0.11f, 0.12f, 0.14f, 1f), accent, false);
+            UiKit.Fixed(p.Badge.Root, new Vector2(0f, 1f), new Vector2(96f, 96f), new Vector2(24f, -24f));
+            p.BadgeLetter = UiKit.NewFitText("Letter", p.Badge.Root, "", 58, 30, accent, TextAnchor.MiddleCenter, true);
+            UiKit.Stretch(p.BadgeLetter.rectTransform, 6f);
+
+            p.Name = UiKit.NewFitText("Name", rt, "", 48, 28, UiKit.ColText, TextAnchor.MiddleLeft, true);
+            UiKit.TopSlot(p.Name.rectTransform, 0f, 0.56f, 22f, 58f, 136f, 0f);
+            p.Level = UiKit.NewFitText("Level", rt, "", 34, 24, UiKit.ColGold, TextAnchor.MiddleLeft, true);
+            UiKit.TopSlot(p.Level.rectTransform, 0f, 0.56f, 82f, 40f, 136f, 0f);
+            p.Info = UiKit.NewFitText("Info", rt, "", 32, 24, UiKit.ColMuted, TextAnchor.UpperRight, false);
+            UiKit.TopSlot(p.Info.rectTransform, 0.56f, 1f, 24f, 96f, 0f, 28f);
 
             if (withManager)
             {
-                p.Buy = UiKit.NewButton("Buy", rt, "Kaufen", 36, buyColor);
-                UiKit.Fixed(p.Buy.Bg.rectTransform, new Vector2(1f, 1f), new Vector2(420f, 92f), new Vector2(-16f, -14f));
+                p.Buy = UiKit.NewButton("Buy", rt, "Kaufen", 38, buyColor);
+                UiKit.BottomSlot(p.Buy.Root, 0f, 0.6f, 22f, 124f, 22f, 8f);
                 p.Manager = UiKit.NewButton("Manager", rt, "Manager", 34, UiKit.ColManager);
-                UiKit.Fixed(p.Manager.Bg.rectTransform, new Vector2(1f, 1f), new Vector2(420f, 92f), new Vector2(-16f, -110f));
+                p.Manager.LabelShare = 0.5f;
+                UiKit.BottomSlot(p.Manager.Root, 0.6f, 1f, 22f, 124f, 8f, 22f);
                 int bi = index;
                 p.Buy.Button.onClick.AddListener(delegate { _runner.BuyBusiness(bi); });
                 p.Manager.Button.onClick.AddListener(delegate { _runner.BuyManager(bi); });
             }
             else
             {
-                p.Buy = UiKit.NewButton("Buy", rt, "Ausbauen", 36, buyColor);
-                UiKit.Fixed(p.Buy.Bg.rectTransform, new Vector2(1f, 0.5f), new Vector2(420f, 120f), new Vector2(-16f, 0f));
+                p.Buy = UiKit.NewButton("Buy", rt, "Ausbauen", 38, buyColor);
+                UiKit.BottomSlot(p.Buy.Root, 0f, 1f, 22f, 124f, 22f, 22f);
                 int di = index;
                 p.Buy.Button.onClick.AddListener(delegate { _runner.BuyDefense(di); });
             }
@@ -265,78 +398,133 @@ namespace Gatewright.Game
 
         void BuildPrestige(RectTransform parent)
         {
-            Image card = UiKit.NewImage("Prestige", parent, UiKit.ColCard);
-            RectTransform rt = card.rectTransform;
+            _prestigeCard = UiKit.NewCard("Prestige", parent, 32, UiKit.ColCard, UiKit.ColCardBorder, true);
+            RectTransform rt = _prestigeCard.Root;
             rt.anchorMin = new Vector2(0f, 0f);
             rt.anchorMax = new Vector2(1f, 0f);
             rt.pivot = new Vector2(0.5f, 0f);
-            rt.offsetMin = new Vector2(24f, 12f);
-            rt.offsetMax = new Vector2(-24f, PrestigeH);
 
-            _sealText = UiKit.NewText("Seals", rt, "", 44, UiKit.ColText, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_sealText.rectTransform, 0f, 0.62f, 12f, 56f, 24f, 0f);
-            _gainText = UiKit.NewText("Gain", rt, "", 32, UiKit.ColWarn, TextAnchor.MiddleLeft);
-            UiKit.TopSlot(_gainText.rectTransform, 0f, 0.62f, 70f, 44f, 24f, 0f);
-            _hintText = UiKit.NewText("Hint", rt, "", 28, UiKit.ColMuted, TextAnchor.UpperLeft);
-            UiKit.TopSlot(_hintText.rectTransform, 0f, 0.62f, 118f, 120f, 24f, 0f);
+            _sealText = UiKit.NewFitText("Seals", rt, "", 46, 28, UiKit.ColGoldLight, TextAnchor.MiddleLeft, true);
+            UiKit.TopSlot(_sealText.rectTransform, 0f, 0.46f, 16f, 60f, 28f, 0f);
+            _gainText = UiKit.NewFitText("Gain", rt, "", 34, 24, UiKit.ColGoldDim, TextAnchor.MiddleRight, true);
+            UiKit.TopSlot(_gainText.rectTransform, 0.44f, 1f, 18f, 56f, 0f, 28f);
+            _hintText = UiKit.NewFitText("Hint", rt, "", 32, 24, UiKit.ColMuted, TextAnchor.UpperLeft, false);
 
-            _prestigeBtn = UiKit.NewButton("PrestigeButton", rt, "Ära Reset", 38, UiKit.ColPrestige);
-            UiKit.Fixed(_prestigeBtn.Bg.rectTransform, new Vector2(1f, 0.5f), new Vector2(320f, 120f), new Vector2(-16f, 0f));
+            _prestigeBtn = UiKit.NewButton("PrestigeButton", rt, "Ära Reset", 46, UiKit.ColPrestige);
+            UiKit.BottomSlot(_prestigeBtn.Root, 0f, 1f, 22f, 132f, 22f, 22f);
             _prestigeBtn.Button.onClick.AddListener(OnPrestigeClicked);
+        }
+
+        /// <summary>Ruhige kompakte Karte, solange der Reset nicht moeglich ist. Gross und golden, wenn er bereit ist.</summary>
+        void ApplyPrestigeLayout(bool ready)
+        {
+            int state = ready ? 1 : 0;
+            if (_prestigeState == state)
+            {
+                return;
+            }
+            _prestigeState = state;
+            _prestigeReady = ready;
+            float h = ready ? PrestigeReadyH : PrestigeIdleH;
+            RectTransform rt = _prestigeCard.Root;
+            rt.offsetMin = new Vector2(24f, PrestigeBottom);
+            rt.offsetMax = new Vector2(-24f, PrestigeBottom + h);
+            _scrollRt.offsetMin = new Vector2(0f, PrestigeBottom + h + 12f);
+
+            if (ready)
+            {
+                _prestigeCard.Fill.color = UiKit.ColReadyCard;
+                _prestigeCard.Border.color = UiKit.ColGold;
+                UiKit.TopSlot(_hintText.rectTransform, 0f, 1f, 80f, 44f, 28f, 28f);
+            }
+            else
+            {
+                _prestigeCard.Fill.color = UiKit.ColCard;
+                _prestigeCard.Border.color = UiKit.ColCardBorder;
+                UiKit.TopSlot(_hintText.rectTransform, 0f, 1f, 84f, 110f, 28f, 28f);
+            }
+            _prestigeBtn.Root.gameObject.SetActive(ready);
         }
 
         void BuildBanner(RectTransform parent)
         {
-            _bannerBg = UiKit.NewImage("Banner", parent, UiKit.ColBad);
-            RectTransform rt = _bannerBg.rectTransform;
+            _bannerCard = UiKit.NewCard("Banner", parent, 30, UiKit.ColBad, UiKit.ColBadLight, true);
+            RectTransform rt = _bannerCard.Root;
             rt.anchorMin = new Vector2(0f, 1f);
             rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0.5f, 1f);
-            rt.offsetMin = new Vector2(24f, -(HeaderH + 190f));
-            rt.offsetMax = new Vector2(-24f, -(HeaderH + 40f));
-            _bannerText = UiKit.NewText("Text", rt, "", 36, Color.white, TextAnchor.MiddleCenter);
-            UiKit.Stretch(_bannerText.rectTransform, 12f);
+            rt.offsetMin = new Vector2(36f, -(ListTop + 190f));
+            rt.offsetMax = new Vector2(-36f, -(ListTop + 20f));
+            _bannerText = UiKit.NewFitText("Text", rt, "", 38, 26, Color.white, TextAnchor.MiddleCenter, true);
+            UiKit.Stretch(_bannerText.rectTransform, 18f);
             _banner = rt.gameObject;
             _banner.SetActive(false);
         }
 
         void BuildMenu(RectTransform parent)
         {
-            // Unsichtbarer Vollbild Knopf faengt Klicks ausserhalb ab und schliesst das Menue.
-            ButtonParts blocker = UiKit.NewButton("MenuBlocker", parent, "", 20, new Color(0f, 0f, 0f, 0.35f));
-            blocker.Button.transition = Selectable.Transition.None;
-            UiKit.Stretch(blocker.Bg.rectTransform, 0f);
-            blocker.Button.onClick.AddListener(delegate { _menu.SetActive(false); });
-            _menu = blocker.Bg.gameObject;
+            // Vollbild Flaeche faengt Klicks ausserhalb ab und schliesst das Menue.
+            Image blocker = UiKit.NewImage("MenuBlocker", parent, new Color(0f, 0f, 0f, 0.45f));
+            Button blockBtn = blocker.gameObject.AddComponent<Button>();
+            blockBtn.targetGraphic = blocker;
+            blockBtn.transition = Selectable.Transition.None;
+            UiKit.Stretch(blocker.rectTransform, 0f);
+            blockBtn.onClick.AddListener(delegate { _menu.SetActive(false); });
+            _menu = blocker.gameObject;
 
-            Image panel = UiKit.NewImage("MenuPanel", _menu.transform, UiKit.ColCard);
-            UiKit.Fixed(panel.rectTransform, new Vector2(1f, 1f), new Vector2(420f, 130f), new Vector2(-24f, -120f));
-            ButtonParts help = UiKit.NewButton("HelpItem", panel.transform, "Hilfe", 40, UiKit.ColNeutral);
-            UiKit.Stretch(help.Bg.rectTransform, 16f);
+            float h = 32f + 124f;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            h += 16f + 124f;
+#endif
+            CardParts panel = UiKit.NewCard("MenuPanel", _menu.transform, 30, UiKit.ColCard, UiKit.ColCardBorder, true);
+            UiKit.Fixed(panel.Root, new Vector2(1f, 1f), new Vector2(480f, h), new Vector2(-24f, -(26f + 120f + 12f)));
+
+            ButtonParts help = UiKit.NewButton("HelpItem", panel.Root, "Hilfe", 42, UiKit.ColNeutral);
+            UiKit.TopSlot(help.Root, 0f, 1f, 16f, 124f, 16f, 16f);
             help.Button.onClick.AddListener(delegate { _menu.SetActive(false); _help.SetActive(true); });
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            _speedBtn = UiKit.NewButton("SpeedButton", panel.Root, "Zeit x1", 40, UiKit.ColNeutral);
+            UiKit.TopSlot(_speedBtn.Root, 0f, 1f, 16f + 124f + 16f, 124f, 16f, 16f);
+            _speedBtn.Button.onClick.AddListener(OnSpeedClicked);
+#endif
             _menu.SetActive(false);
         }
 
-        RectTransform NewModal(string name, Transform parent, float width, float height, out GameObject root)
+        RectTransform NewModal(string name, Transform parent, float height, out GameObject root)
         {
-            Image dim = UiKit.NewImage(name, parent, new Color(0f, 0f, 0f, 0.75f));
+            Image dim = UiKit.NewImage(name, parent, new Color(0f, 0f, 0f, 0.78f));
             UiKit.Stretch(dim.rectTransform, 0f);
             root = dim.gameObject;
-            Image panel = UiKit.NewImage("Panel", dim.transform, UiKit.ColCard);
-            UiKit.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(width, height), Vector2.zero);
-            return panel.rectTransform;
+            CardParts panel = UiKit.NewCard("Panel", dim.transform, 36, UiKit.ColCard, UiKit.ColGoldDim, true);
+            RectTransform rt = panel.Root;
+            rt.anchorMin = new Vector2(0f, 0.5f);
+            rt.anchorMax = new Vector2(1f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = new Vector2(36f, -height * 0.5f);
+            rt.offsetMax = new Vector2(-36f, height * 0.5f);
+            return rt;
+        }
+
+        Text AddModalTitle(RectTransform panel, string title)
+        {
+            Text t = UiKit.NewFitText("Title", panel, title, 58, 36, UiKit.ColGold, TextAnchor.MiddleCenter, true);
+            UiKit.TopSlot(t.rectTransform, 0f, 1f, 30f, 80f, 32f, 32f);
+            Image line = UiKit.NewImage("TitleLine", panel, new Color(0.79f, 0.64f, 0.29f, 0.45f));
+            line.raycastTarget = false;
+            UiKit.TopSlot(line.rectTransform, 0f, 1f, 118f, 2f, 48f, 48f);
+            return t;
         }
 
         void BuildHelp(RectTransform parent)
         {
             GameObject root;
-            RectTransform panel = NewModal("HelpModal", parent, 940f, 1180f, out root);
-            Text title = UiKit.NewText("Title", panel, "Hilfe", 56, UiKit.ColText, TextAnchor.MiddleCenter);
-            UiKit.TopSlot(title.rectTransform, 0f, 1f, 24f, 80f, 32f, 32f);
-            _helpBody = UiKit.NewText("Body", panel, "", 36, UiKit.ColText, TextAnchor.UpperLeft);
-            UiKit.TopSlot(_helpBody.rectTransform, 0f, 1f, 120f, 880f, 40f, 40f);
-            ButtonParts ok = UiKit.NewButton("Close", panel, "Schließen", 40, UiKit.ColNeutral);
-            UiKit.Fixed(ok.Bg.rectTransform, new Vector2(0.5f, 0f), new Vector2(520f, 110f), new Vector2(0f, 32f));
+            RectTransform panel = NewModal("HelpModal", parent, 1240f, out root);
+            AddModalTitle(panel, "Hilfe");
+            _helpBody = UiKit.NewFitText("Body", panel, "", 38, 24, UiKit.ColText, TextAnchor.UpperLeft, false);
+            UiKit.TopSlot(_helpBody.rectTransform, 0f, 1f, 140f, 890f, 44f, 44f);
+            ButtonParts ok = UiKit.NewButton("Close", panel, "Schließen", 44, UiKit.ColNeutral);
+            UiKit.BottomSlot(ok.Root, 0.1f, 0.9f, 32f, 128f, 0f, 0f);
             ok.Button.onClick.AddListener(delegate { _help.SetActive(false); });
             _help = root;
             _help.SetActive(false);
@@ -345,13 +533,12 @@ namespace Gatewright.Game
         void BuildWelcome(RectTransform parent)
         {
             GameObject root;
-            RectTransform panel = NewModal("WelcomeModal", parent, 940f, 820f, out root);
-            _welcomeTitle = UiKit.NewText("Title", panel, "Willkommen zurück", 56, UiKit.ColText, TextAnchor.MiddleCenter);
-            UiKit.TopSlot(_welcomeTitle.rectTransform, 0f, 1f, 24f, 80f, 32f, 32f);
-            _welcomeBody = UiKit.NewText("Body", panel, "", 40, UiKit.ColText, TextAnchor.UpperLeft);
-            UiKit.TopSlot(_welcomeBody.rectTransform, 0f, 1f, 130f, 500f, 48f, 48f);
-            ButtonParts ok = UiKit.NewButton("Close", panel, "Weiter", 42, UiKit.ColBuy);
-            UiKit.Fixed(ok.Bg.rectTransform, new Vector2(0.5f, 0f), new Vector2(520f, 120f), new Vector2(0f, 32f));
+            RectTransform panel = NewModal("WelcomeModal", parent, 820f, out root);
+            _welcomeTitle = AddModalTitle(panel, "Willkommen zurück");
+            _welcomeBody = UiKit.NewFitText("Body", panel, "", 46, 28, UiKit.ColText, TextAnchor.UpperLeft, false);
+            UiKit.TopSlot(_welcomeBody.rectTransform, 0f, 1f, 150f, 450f, 52f, 52f);
+            ButtonParts ok = UiKit.NewButton("Close", panel, "Weiter", 46, UiKit.ColBuy);
+            UiKit.BottomSlot(ok.Root, 0.1f, 0.9f, 32f, 132f, 0f, 0f);
             ok.Button.onClick.AddListener(delegate { _welcome.SetActive(false); });
             _welcome = root;
             _welcome.SetActive(false);
@@ -360,15 +547,15 @@ namespace Gatewright.Game
         void BuildConfirm(RectTransform parent)
         {
             GameObject root;
-            RectTransform panel = NewModal("ConfirmModal", parent, 940f, 720f, out root);
-            Text title = UiKit.NewText("Title", panel, "Ära Reset?", 56, UiKit.ColText, TextAnchor.MiddleCenter);
-            UiKit.TopSlot(title.rectTransform, 0f, 1f, 24f, 80f, 32f, 32f);
-            _confirmBody = UiKit.NewText("Body", panel, "", 38, UiKit.ColText, TextAnchor.UpperLeft);
-            UiKit.TopSlot(_confirmBody.rectTransform, 0f, 1f, 130f, 380f, 48f, 48f);
+            RectTransform panel = NewModal("ConfirmModal", parent, 700f, out root);
+            AddModalTitle(panel, "Ära Reset?");
+            _confirmBody = UiKit.NewFitText("Body", panel, "", 40, 26, UiKit.ColText, TextAnchor.UpperLeft, false);
+            UiKit.TopSlot(_confirmBody.rectTransform, 0f, 1f, 150f, 350f, 52f, 52f);
             ButtonParts cancel = UiKit.NewButton("Cancel", panel, "Abbrechen", 40, UiKit.ColNeutral);
-            UiKit.Fixed(cancel.Bg.rectTransform, new Vector2(0f, 0f), new Vector2(400f, 120f), new Vector2(40f, 32f));
-            ButtonParts go = UiKit.NewButton("Confirm", panel, "Reset", 40, UiKit.ColPrestige);
-            UiKit.Fixed(go.Bg.rectTransform, new Vector2(1f, 0f), new Vector2(400f, 120f), new Vector2(-40f, 32f));
+            UiKit.BottomSlot(cancel.Root, 0f, 0.5f, 32f, 128f, 36f, 10f);
+            ButtonParts go = UiKit.NewButton("Confirm", panel, "Reset", 42, UiKit.ColPrestige);
+            UiKit.BottomSlot(go.Root, 0.5f, 1f, 32f, 128f, 10f, 36f);
+            go.Border.color = UiKit.ColGold;
             cancel.Button.onClick.AddListener(delegate { _confirm.SetActive(false); });
             go.Button.onClick.AddListener(delegate { _confirm.SetActive(false); _runner.DoPrestige(); });
             _confirm = root;
@@ -404,9 +591,20 @@ namespace Gatewright.Game
         public void ShowBanner(string text, Color color)
         {
             _bannerText.text = text;
-            _bannerBg.color = color;
+            _bannerCard.Fill.color = Color.Lerp(color, Color.black, 0.15f);
+            _bannerCard.Border.color = Color.Lerp(color, Color.white, 0.55f);
             _banner.SetActive(true);
             _bannerUntil = Time.unscaledTime + 3f;
+        }
+
+        /// <summary>Rueckmeldung nach einem Kauf: Karte poppt auf, kleine Zahl steigt auf.</summary>
+        public void PlayPurchase(RectTransform row, string text, Color color)
+        {
+            if (row == null || _effectLayer == null) return;
+            Fx.Pulse(row);
+            Vector3 w = row.position;
+            Vector3 local = _effectLayer.InverseTransformPoint(w);
+            Fx.Float(_effectLayer, new Vector2(local.x, local.y + 40f), text, color, 56f);
         }
 
         public void ShowWelcome(WelcomeModel m)
@@ -433,7 +631,9 @@ namespace Gatewright.Game
             _waveTime.text = m.WaveTimeText;
             UiKit.SetBar(_waveBar, m.WaveFill, UiKit.ColWave);
             _dangerText.text = m.DangerText;
+            _dangerText.color = DangerTextColor(m.DangerBand);
             UiKit.SetBar(_dangerBar, m.DangerFill, DangerColor(m.DangerBand));
+            _statusCard.Border.color = m.DangerBand == DangerBand.High ? UiKit.ColBad : UiKit.ColCardBorder;
             _wallText.text = m.WallText;
             _fallsText.text = m.FallsText;
 
@@ -442,15 +642,13 @@ namespace Gatewright.Game
                 BusinessRowModel b = m.Businesses[i];
                 RowParts r = _biz[i];
                 r.Name.text = b.Name;
+                r.BadgeLetter.text = FirstLetter(b.Name);
                 r.Level.text = b.LevelText;
                 r.Info.text = b.InfoText;
                 UiKit.SetButton(r.Buy, b.BuyText, b.BuyEnabled, UiKit.ColBuy);
                 if (b.ManagerOwned)
                 {
-                    r.Manager.Label.text = b.ManagerText;
-                    r.Manager.Button.interactable = false;
-                    r.Manager.Bg.color = UiKit.ColDisabled;
-                    r.Manager.Label.color = UiKit.ColGood;
+                    UiKit.SetButtonDone(r.Manager, b.ManagerText);
                 }
                 else
                 {
@@ -463,19 +661,35 @@ namespace Gatewright.Game
                 DefenseRowModel d = m.Defense[k];
                 RowParts r = _def[k];
                 r.Name.text = d.Name;
+                r.BadgeLetter.text = FirstLetter(d.Name);
                 r.Level.text = d.LevelText;
                 r.Info.text = d.InfoText;
                 UiKit.SetButton(r.Buy, d.BuyText, d.BuyEnabled, UiKit.ColDefense);
             }
 
+            bool hasTip = !string.IsNullOrEmpty(m.HintText);
+            if (hasTip) _tipText.text = m.HintText;
+            if (_tipBox.activeSelf != hasTip) _tipBox.SetActive(hasTip);
+
             _sealText.text = m.Prestige.SealText;
             _gainText.text = m.Prestige.GainText;
             _hintText.text = m.Prestige.HintText;
-            _prestigeBtn.Bg.gameObject.SetActive(m.Prestige.CanReset);
+            ApplyPrestigeLayout(m.Prestige.CanReset);
+            _gainText.color = m.Prestige.CanReset ? UiKit.ColGold : UiKit.ColGoldDim;
+            _hintText.color = m.Prestige.CanReset ? UiKit.ColGoldLight : UiKit.ColMuted;
+            if (m.Prestige.CanReset)
+            {
+                _prestigeBtn.Button.interactable = true;
+                _prestigeBtn.Bg.color = UiKit.ColPrestige;
+                _prestigeBtn.Border.color = UiKit.ColGold;
+                _prestigeBtn.Label.color = Color.white;
+            }
 
             if (g.Falls > _lastFalls)
             {
                 ShowBanner(GameTexts.WallFallBanner(g.P.RepCap * 100.0), UiKit.ColBad);
+                Fx.Shake(_wallAnchor, 14f, 0.45f);
+                Fx.Flash(_effectLayer, UiKit.ColBad, 0.30f, 0.5f);
             }
             _lastFalls = g.Falls;
 
@@ -485,6 +699,12 @@ namespace Gatewright.Game
             }
         }
 
+        static string FirstLetter(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Substring(0, 1);
+        }
+
         static Color DangerColor(DangerBand band)
         {
             if (band == DangerBand.High) return UiKit.ColBad;
@@ -492,11 +712,23 @@ namespace Gatewright.Game
             return UiKit.ColGood;
         }
 
+        static Color DangerTextColor(DangerBand band)
+        {
+            if (band == DangerBand.High) return UiKit.ColBadLight;
+            if (band == DangerBand.Medium) return UiKit.ColWarn;
+            return UiKit.ColGoodLight;
+        }
+
         public void Update()
         {
             if (_banner.activeSelf && Time.unscaledTime >= _bannerUntil)
             {
                 _banner.SetActive(false);
+            }
+            if (_prestigeReady)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3f);
+                _prestigeCard.Border.color = Color.Lerp(UiKit.ColGoldDim, UiKit.ColGoldLight, pulse);
             }
             if (Screen.width != _lastW || Screen.height != _lastH || Screen.safeArea != _lastSafe)
             {

@@ -32,6 +32,12 @@ namespace Gatewright.Game
         bool _dirty = true;
         bool _quitSaved;
 
+        /// <summary>Aktueller Spielzustand (nur lesen). Fuer die neue Oberflaeche unter Game/Ui.</summary>
+        public GameState State { get { return _g; } }
+
+        /// <summary>Bruchteil der laufenden Sekunde 0..1. Fuer die neue Oberflaeche unter Game/Ui.</summary>
+        public double PartialSeconds { get { return _acc.Fraction; } }
+
         void Awake()
         {
             if (Instance != null && Instance != this)
@@ -52,6 +58,7 @@ namespace Gatewright.Game
             GameView.EnsureEventSystem(transform);
             _view = new GameView(this);
             _view.Build(transform);
+            Fx.EnsureRunner(transform);
             _view.SetSpeedLabel(SpeedFactors[_speedIndex]);
             _view.ResetTracking(_g);
             ShowWelcomeIfNeeded(report);
@@ -116,7 +123,7 @@ namespace Gatewright.Game
                 return;
             }
             WelcomeModel m = WelcomeModel.Create(report.HoursReal, report.HoursCredited, report.GoldEarned,
-                report.WavesAdvanced, report.Capped, report.ClockWentBackwards, _p.OffCapH);
+                report.WavesAdvanced, report.Capped, report.ClockWentBackwards, _p.OffCapH, Array.Exists(_g.Mgr, delegate (bool x) { return x; }));
             _view.ShowWelcome(m);
         }
 
@@ -202,18 +209,30 @@ namespace Gatewright.Game
 
         public void BuyBusiness(int i)
         {
-            if (_g.TryBuyBusiness(i)) _dirty = true;
+            if (_g.TryBuyBusiness(i))
+            {
+                _dirty = true;
+                _view.PlayPurchase(_view.GetBusinessRow(i), "+1", UiKit.ColGold);
+            }
         }
 
         public void BuyManager(int i)
         {
-            if (_g.TryBuyManager(i)) _dirty = true;
+            if (_g.TryBuyManager(i))
+            {
+                _dirty = true;
+                _view.PlayPurchase(_view.GetBusinessRow(i), "Manager", UiKit.ColGoodLight);
+            }
         }
 
         public void BuyDefense(int kind)
         {
             if (kind < 0 || kind > 2) return;
-            if (_g.TryBuyDefense((DefenseKind)kind)) _dirty = true;
+            if (_g.TryBuyDefense((DefenseKind)kind))
+            {
+                _dirty = true;
+                _view.PlayPurchase(_view.GetDefenseRow(kind), "+1", UiKit.ColWave);
+            }
         }
 
         public int ExpectedPrestigeGain()
