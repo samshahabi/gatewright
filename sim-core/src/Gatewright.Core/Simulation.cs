@@ -27,14 +27,15 @@ namespace Gatewright.Core
             return o;
         }
 
-        public static List<RunRecord> Casual(GatewrightParams p, EraParams e, int nruns = 6, int maxDays = 60)
+        /// <param name="adGold">Nach jeder Abwesenheit "Gold gegen Werbung" nehmen (AdGoldReward). Nur fuer die Balance Pruefung.</param>
+        public static List<RunRecord> Casual(GatewrightParams p, EraParams e, int nruns = 6, int maxDays = 60, bool adGold = false)
         {
             var g = new GameState(p, e); var o = new List<RunRecord>(); int day = 0, ad = 0; double act = 0, startDay = 0;
             while (o.Count < nruns && day < maxDays)
             {
                 for (int s = 0; s < 2; s++)
                 {
-                    if (day > 0 || s > 0) { ad ^= 1; g.Offline(12.0, ad == 1); }
+                    if (day > 0 || s > 0) { ad ^= 1; g.Offline(12.0, ad == 1); if (adGold && 12.0 >= p.AdGoldMinAwayH) g.GrantGiftGold(g.AdGoldReward()); }
                     for (int k = 0; k < 300; k++) { g.Tick(); act += 1.0 / 60; if (g.CanPrestige()) break; }
                     if (g.CanPrestige())
                     {

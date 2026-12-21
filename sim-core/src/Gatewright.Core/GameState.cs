@@ -39,10 +39,28 @@ namespace Gatewright.Core
             if (mo && !Mgr[i]) return 0; var b = GatewrightParams.Biz[i];
             return Own[i] * b.inc * Mult(Own[i]) / b.cyc;
         }
+        /// <summary>Einkommen je Sekunde ohne Abzug durch einen Mauerfall (mo: nur Betriebe mit Manager).</summary>
+        public double BaseIncome(bool mo = false)
+        {
+            double r = 0; for (int i = 0; i < 5; i++) r += Rate(i, mo); return r * Gm();
+        }
         public double Income(bool mo = false)
         {
-            double r = 0; for (int i = 0; i < 5; i++) r += Rate(i, mo); r *= Gm();
+            double r = BaseIncome(mo);
             if (FallT > 0 && !mo) r *= P.FallIncomeFactor; return r;
+        }
+        /// <summary>Gold gegen Werbung: AdGoldMinutes Minuten BaseIncome(), nie negativ. Aendert den Zustand nicht.</summary>
+        public double AdGoldReward()
+        {
+            double v = BaseIncome() * P.AdGoldMinutes * 60.0;
+            return v > 0 && !double.IsInfinity(v) ? v : 0.0;
+        }
+        /// <summary>Geschenktes Gold (Werbe Belohnung): nur Gold, nicht EarnA oder EarnO, aendert also die Siegel nicht.
+        /// Gibt den gutgeschriebenen Betrag zurueck (0 bei ungueltigem Wert).</summary>
+        public double GrantGiftGold(double amount)
+        {
+            if (!(amount > 0) || double.IsInfinity(amount)) return 0.0;
+            Gold += amount; return amount;
         }
         public double Cb(int i) => GatewrightParams.Biz[i].c0 * Math.Pow(GatewrightParams.Biz[i].g, Own[i]);
         public double Cd(int k)

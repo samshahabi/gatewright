@@ -354,6 +354,31 @@ Test("Mauer HP Balance: Bot mit laufenden HP (Modus 2) erfuellt 8/8 Ziele, Set B
     True(n == 8, "Ziele: " + string.Join(",", r.Where(k => !k.Value).Select(k => k.Key)));
 });
 
+// ---- Gold gegen Werbung ----
+Test("Gold gegen Werbung: AdGoldMinutes Minuten BaseIncome, Siegel unveraendert", () =>
+{
+    var g = new GameState(new GatewrightParams(), EraParams.B); g.PlayerMode = true;
+    g.Own = new[] { 60, 40, 20, 5, 0 }; g.Mgr = new[] { true, true, false, false, false }; g.Meta = 4;
+    Near(g.Income() * 30 * 60, g.AdGoldReward(), 1e-9 * g.Income() * 1800, "30 min Einkommen");
+    double inc = g.Income(); g.FallT = 10; True(g.Income() < inc && g.BaseIncome() == inc, "Mauerfall senkt Income, nicht BaseIncome");
+    Near(inc * 1800, g.AdGoldReward(), 1e-6, "Belohnung ohne Abzug durch Mauerfall");
+    g.FallT = 0; g.EarnA = 5e9; int pend = g.Pending(); double gold = g.Gold, ea = g.EarnA, eo = g.EarnO;
+    double r = g.AdGoldReward(); True(g.GrantGiftGold(r) == r && g.Gold == gold + r, "Gold gutgeschrieben");
+    True(g.EarnA == ea && g.EarnO == eo && g.Pending() == pend, "zaehlt nicht fuer Siegel");
+    True(g.GrantGiftGold(-5) == 0 && g.GrantGiftGold(double.NaN) == 0 && g.GrantGiftGold(double.PositiveInfinity) == 0 && g.Gold == gold + r, "ungueltig ignoriert");
+    var z = new GameState(new GatewrightParams(), EraParams.B); z.Own = new int[5]; True(z.AdGoldReward() == 0, "ohne Betriebe 0");
+    var q = new GatewrightParams { AdGoldMinutes = 10 }; var h = new GameState(q, EraParams.B); Near(h.BaseIncome() * 600, h.AdGoldReward(), 1e-9, "Parameter");
+});
+Test("Gold gegen Werbung Balance: Casual Bot mit Gold nach jeder Abwesenheit erfuellt 8/8 Ziele, Set B", () =>
+{
+    var p = new GatewrightParams();
+    var a = Simulation.Active(p, EraParams.B); var c = Simulation.Casual(p, EraParams.B, adGold: true); var (r, n) = Goals.Check(a, c);
+    Console.WriteLine($"  Gold Werbung: C Tag=[{string.Join(",", c.Select(x => x.Day.ToString("F1")))}] ohne=[{string.Join(",", cas.Select(x => x.Day.ToString("F1")))}] Gain=[{string.Join(",", c.Select(x => x.Gain))}]");
+    True(n == 8, "Ziele: " + string.Join(",", r.Where(k => !k.Value).Select(k => k.Key)));
+    var plain = Simulation.Casual(p, EraParams.B, adGold: false);
+    for (int i = 0; i < 6; i++) True(plain[i].Day == cas[i].Day && plain[i].Gain == cas[i].Gain, "Standard unveraendert Run " + (i + 1));
+});
+
 // ---- Kern Hygiene ----
 Test("Kern Quelltext: kein UnityEngine, System.Text.Json oder DateTime.Now", () =>
 {

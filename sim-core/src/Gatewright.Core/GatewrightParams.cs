@@ -48,6 +48,12 @@ namespace Gatewright.Core
         /// Wellen bis 60 Prozent Gefahr heilen bis zur naechsten Welle aus, nur dicht folgende harte Wellen summieren sich.</summary>
         public double WallRegenPerSec = 0.01;
 
+        // Freiwillige Werbung "Gold gegen Werbung" (Willkommen Fenster, nicht im Referenzmodell, ENTWURF).
+        /// <summary>Belohnung in Minuten des aktuellen Einkommens (BaseIncome, alle Betriebe, ohne Abzug durch Mauerfall).</summary>
+        public double AdGoldMinutes = 30;
+        /// <summary>Angebot erst ab dieser echten Abwesenheit in Stunden (0,5 = 30 min).</summary>
+        public double AdGoldMinAwayH = 0.5;
+
         public GatewrightParams Clone()
         {
             var p = (GatewrightParams)MemberwiseClone();
