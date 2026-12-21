@@ -162,6 +162,23 @@ namespace Gatewright.Game
         public RectTransform Root { get { return root; } }
         public RectTransform GearSlot { get { return gearSlot; } }
         public UiLayoutResult Layout { get { return layout; } }
+        // ------------------------------------------------------------------ Onboarding (nur lesen)
+
+        /// <summary>Was gerade sichtbar ist, für UiOnboarding. Die Aera Bestaetigung blockiert Hinweise.</summary>
+        internal OnboardingUiState OnboardingState()
+        {
+            OnboardingUiState s = new OnboardingUiState(tabs.Active, built && sheet.WantsOpen, (int)sheetBuilding);
+            s.Blocked = confirmGo != null && confirmGo.activeSelf;
+            return s;
+        }
+
+        /// <summary>Rechteck eines Onboarding Ziels in Canvas Einheiten. false, wenn nicht sichtbar.</summary>
+        internal bool TryGetHintRect(HintTarget t, out UiRect r)
+        {
+            r = new UiRect(0f, 0f, 0f, 0f);
+            if (!built || layout == null) return false;
+            return OnboardingLayout.TargetRect(layout, t, content.anchoredPosition.y, sheet.OffsetDown(layout.Sheet.H), out r);
+        }
 
         // ------------------------------------------------------------------ Aufbau
 

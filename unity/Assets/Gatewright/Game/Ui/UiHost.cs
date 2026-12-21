@@ -32,6 +32,7 @@ namespace Gatewright.Game
         const float RefreshSeconds = 0.1f;
 
         UiShell shell;
+        UiOnboarding onboarding;
         IUiGameSource source;
         UiLifecycleUi lifecycleUi; // Willkommen Fenster und Einstellungen (UiLifecycleUi.cs)
         float refreshT;
@@ -61,6 +62,8 @@ namespace Gatewright.Game
                 Instance = null;
                 VillageEvents.OnBuildingTapped -= OnVillageTapped;
             }
+            if (onboarding != null) onboarding.Destroy();
+            onboarding = null;
             if (shell != null) shell.Destroy();
             shell = null;
         }
@@ -92,6 +95,8 @@ namespace Gatewright.Game
             shell.Refresh();
             lifecycleUi = new UiLifecycleUi(use);
             lifecycleUi.Build(shell);
+            onboarding = new UiOnboarding(shell);
+            onboarding.Build(transform);
             HideLegacy();
         }
 
@@ -116,6 +121,7 @@ namespace Gatewright.Game
             float dt = Time.unscaledDeltaTime;
             shell.Tick(dt);
             if (lifecycleUi != null) lifecycleUi.Tick(shell);
+            if (onboarding != null) onboarding.Tick(dt);
             refreshT += dt;
             if (refreshT >= RefreshSeconds)
             {
