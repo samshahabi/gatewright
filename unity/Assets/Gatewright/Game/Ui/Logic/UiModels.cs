@@ -132,7 +132,7 @@ namespace Gatewright.Game
         /// <summary>Nummer der Aera, die der Reset beginnt: erster Reset gibt 2.</summary>
         public static int NextEraNumber(GameState g)
         {
-            return (g == null ? 0 : g.NPrest) + 2;
+            return EraLogic.NextEraNumber(g);
         }
 
         public static EraPageModel Create(GameState g)
@@ -149,11 +149,11 @@ namespace Gatewright.Game
                 m.SealValueText = "0";
                 m.GainText = "";
                 m.HintText = "";
-                m.ButtonText = GameTexts.EraBegin(2);
+                m.ButtonText = GameTexts.EraBegin(EraLogic.NextEraNumber(null));
                 return m;
             }
             int gain = g.Gain(ViewModelBuilder.RunDays(g));
-            PrestigeModel pm = PrestigeModel.Create(g.Meta, gain, g.CanPrestige(), g.BossDone >= g.TargetEra(), g.BizOk(), g.TargetEra() + 1);
+            PrestigeModel pm = PrestigeModel.Create(g.Meta, gain, g.CanPrestige(), g.BossDone >= g.TargetEra(), g.BizOk(), EraLogic.TargetStageNumber(g));
             m.SealValueText = NumberFormat.Format(g.Meta);
             m.GainText = pm.GainText;
             m.HintText = pm.HintText;

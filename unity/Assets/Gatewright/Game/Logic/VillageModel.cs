@@ -11,16 +11,8 @@ namespace Gatewright.Game
     {
         public readonly int[] Owned = new int[VillageConst.BuildingCount];
         public readonly int[] Stages = new int[VillageConst.BuildingCount];
-        /// <summary>Ära 0 bis 4 (Welle geteilt durch Wellen je Ära, auf 0 bis 4 begrenzt).</summary>
+        /// <summary>Hintergrund 0 bis 4 nach Ära (Lauf), siehe EraLogic.BackgroundIndex.</summary>
         public int EraIndex;
-
-        /// <summary>Ära Index aus Welle und Ära Länge. Ungültige Werte geben 0, zu große die letzte Ära.</summary>
-        public static int EraIndexFor(int wave, int eraLen)
-        {
-            if (wave <= 0 || eraLen <= 0) return 0;
-            int e = wave / eraLen;
-            return e >= VillageConst.EraCount ? VillageConst.EraCount - 1 : e;
-        }
 
         public static VillageModel Build(GameState g)
         {
@@ -46,7 +38,7 @@ namespace Gatewright.Game
                     changed = true;
                 }
             }
-            if (g != null && g.P != null) era = EraIndexFor(g.Wave, g.P.EraLen);
+            era = EraLogic.BackgroundIndex(g);
             if (era != EraIndex)
             {
                 EraIndex = era;

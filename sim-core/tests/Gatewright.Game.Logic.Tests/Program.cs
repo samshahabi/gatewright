@@ -239,8 +239,9 @@ static class Program
         // ---- Neu: Prestige Erklaerung ----
         var pm = PrestigeModel.Create(3, 10, false, false, false, 2);
         T.True("Prestige Erklaerung zwei Saetze", pm.ExplainText.Split(new[] { ". " }, StringSplitOptions.RemoveEmptyEntries).Length == 2);
-        T.Eq("Prestige Hinweis unveraendert", "Boss der Ära 2: offen\nMindeststufen der Betriebe: offen", pm.HintText);
+        T.Eq("Prestige Hinweis unveraendert", "Boss von Abschnitt 2: offen\nMindeststufen der Betriebe: offen", pm.HintText);
         Gatewright.Game.Logic.Tests.FxMathTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
+        Gatewright.Game.Logic.Tests.EraLogicTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
         Gatewright.Game.Logic.Tests.VillageTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
         Gatewright.Game.Logic.Tests.UiLogicTests.Run((name, body) => { try { body(); T.True(name, true); } catch (Exception e) { T.True(name + " " + e.Message, false); } }, (ok, msg) => { if (!ok) throw new Exception(msg); });
         return T.Summary();

@@ -10,7 +10,10 @@ namespace Gatewright.Game
         public string IncomeText;
 
         public string WaveText;
+        /// <summary>Ära (Lauf) und Abschnitt, z. B. "Ära 1, Abschnitt 3, Boss". Siehe EraLogic.</summary>
         public string EraText;
+        /// <summary>Nur der Abschnitt (Wellenblock mit Boss), z. B. "Abschnitt 3".</summary>
+        public string StageText;
         public string WaveTimeText;
         public float WaveFill;
         public bool IsBoss;
@@ -72,16 +75,15 @@ namespace Gatewright.Game
             var m = new HudModel();
             double part = double.IsNaN(partialSeconds) || partialSeconds < 0 ? 0 : (partialSeconds > 1 ? 1 : partialSeconds);
             int waveInt = g.P.WaveInt;
-            int eraLen = g.P.EraLen;
 
             m.GoldText = NumberFormat.Format(g.Gold);
             m.IncomeText = "+" + NumberFormat.Format(g.IncomePerSecond()) + "/s";
 
             double wt = g.Wt + part;
             m.WaveText = "Welle " + NumberFormat.Whole(g.Wave + 1);
-            int eraNumber = (eraLen > 0 ? g.Wave / eraLen : 0) + 1;
             m.IsBoss = g.Boss(g.Wave);
-            m.EraText = "Ära " + NumberFormat.Whole(eraNumber) + (m.IsBoss ? ", Boss" : "");
+            m.StageText = GameTexts.StageLabel(EraLogic.StageNumber(g)) + (m.IsBoss ? ", Boss" : "");
+            m.EraText = GameTexts.EraLabel(EraLogic.EraNumber(g)) + ", " + m.StageText;
             m.WaveFill = WaveLogic.Fraction(wt, waveInt);
             m.WaveTimeText = "Nächste Welle in " + NumberFormat.Whole(WaveLogic.SecondsLeft(wt, waveInt)) + " s";
 
@@ -113,7 +115,7 @@ namespace Gatewright.Game
 
             m.HintText = NextStepHint.Get(g);
             int gain = g.Gain(RunDays(g));
-            m.Prestige = PrestigeModel.Create(g.Meta, gain, g.CanPrestige(), g.BossDone >= g.TargetEra(), g.BizOk(), g.TargetEra() + 1);
+            m.Prestige = PrestigeModel.Create(g.Meta, gain, g.CanPrestige(), g.BossDone >= g.TargetEra(), g.BizOk(), EraLogic.TargetStageNumber(g));
             return m;
         }
     }

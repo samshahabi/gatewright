@@ -34,6 +34,23 @@ namespace Gatewright.Game
                 + "Du behältst die Siegel, alles andere startet neu.";
         }
 
+        /// <summary>Ära = Lauf zwischen zwei Resets (EraLogic.EraNumber).</summary>
+        public static string EraLabel(int eraNumber)
+        {
+            return "Ära " + NumberFormat.Whole(eraNumber);
+        }
+
+        /// <summary>Abschnitt = Wellenblock mit Boss (EraLogic.StageNumber).</summary>
+        public static string StageLabel(int stageNumber)
+        {
+            return "Abschnitt " + NumberFormat.Whole(stageNumber);
+        }
+
+        public static string BossOfStage(int stageNumber)
+        {
+            return "Boss von Abschnitt " + NumberFormat.Whole(stageNumber);
+        }
+
         public static string PrestigeDoneBanner(int gain)
         {
             return "Ära Reset abgeschlossen\n+" + NumberFormat.Format(gain) + " Siegel";

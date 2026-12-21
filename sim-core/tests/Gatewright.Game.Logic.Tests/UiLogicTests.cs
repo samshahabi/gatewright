@@ -481,7 +481,7 @@ namespace Gatewright.Game.Logic.Tests
                 var g = NewState();
                 var e = EraPageModel.Create(g);
                 ok(e.ButtonText == "Ära 2 beginnen" && !e.ButtonEnabled, "Start gesperrt");
-                ok(e.HintText.Contains("Boss der Ära") && e.HintText.Contains("Mindeststufen"), "Hinweis Bedingungen");
+                ok(e.HintText.Contains("Boss von Abschnitt 7") && e.HintText.Contains("Mindeststufen"), "Hinweis Bedingungen");
                 ok(e.SealValueText == "0" && e.SealLabel == "Siegel", "Siegel 0");
                 ok(e.KeepBody == GameTexts.EraKeepBody && e.ResetBody == GameTexts.EraResetBody, "Texte aus GameTexts");
                 g.Meta = 1500;
