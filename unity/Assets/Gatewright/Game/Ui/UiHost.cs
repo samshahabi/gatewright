@@ -95,7 +95,7 @@ namespace Gatewright.Game
             shell.Refresh();
             lifecycleUi = new UiLifecycleUi(use);
             lifecycleUi.Build(shell);
-            onboarding = new UiOnboarding(shell);
+            onboarding = new UiOnboarding(shell, lifecycleUi);
             onboarding.Build(transform);
             HideLegacy();
         }

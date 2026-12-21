@@ -25,6 +25,11 @@ namespace Gatewright.Game
         public SettingsStore Settings { get { return store; } }
         public IHaptics Haptics { get { return haptics; } }
 
+        /// <summary>Willkommen Fenster offen (blockiert das Onboarding).</summary>
+        public bool WelcomeOpen { get { return welcome != null && welcome.Visible; } }
+        /// <summary>Einstellungen offen (blockiert das Onboarding).</summary>
+        public bool SettingsOpen { get { return settings != null && settings.Visible; } }
+
         public void Build(UiShell shell)
         {
             store = new SettingsStore(Application.persistentDataPath);

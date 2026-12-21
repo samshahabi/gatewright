@@ -19,6 +19,7 @@ namespace Gatewright.Game
         const float RingThickness = 10f;
 
         readonly UiShell shell;
+        readonly UiLifecycleUi lifecycle;
         OnboardingMachine machine;
         string path;
 
@@ -30,9 +31,11 @@ namespace Gatewright.Game
         float time;
         bool built;
 
-        public UiOnboarding(UiShell shell)
+        /// <param name="lifecycle">Willkommen Fenster und Einstellungen. Solange eines offen ist, wartet das Onboarding.</param>
+        public UiOnboarding(UiShell shell, UiLifecycleUi lifecycle)
         {
             this.shell = shell;
+            this.lifecycle = lifecycle;
         }
 
         // ------------------------------------------------------------------ Aufbau
@@ -201,7 +204,7 @@ namespace Gatewright.Game
             EnsureMachine(g);
             time += dt;
 
-            OnboardingUiState ui = shell.OnboardingState();
+            OnboardingUiState ui = shell.OnboardingState(lifecycle != null && lifecycle.WelcomeOpen, lifecycle != null && lifecycle.SettingsOpen);
             if (machine.Update(g, ui, dt)) SaveProgress();
 
             HintBubbleModel m = machine.Bubble(g, ui);

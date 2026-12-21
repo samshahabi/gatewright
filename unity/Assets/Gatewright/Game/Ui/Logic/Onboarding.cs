@@ -53,6 +53,19 @@ namespace Gatewright.Game
         }
     }
 
+    /// <summary>
+    /// Wann das Onboarding wartet: solange ein anderes Fenster oben liegt. Dazu zählen die alte Ära Bestätigung,
+    /// der Ära Reset Ablauf (Dialog oder Übergangskarte), das Willkommen Fenster und die Einstellungen.
+    /// Die Blase liegt auf einem eigenen Canvas ganz oben, deshalb muss sie in diesen Fällen verschwinden.
+    /// </summary>
+    public static class OnboardingBlockers
+    {
+        public static bool IsBlocked(bool legacyConfirmOpen, bool eraFlowBusy, bool welcomeOpen, bool settingsOpen)
+        {
+            return legacyConfirmOpen || eraFlowBusy || welcomeOpen || settingsOpen;
+        }
+    }
+
     /// <summary>Gespeicherter Fortschritt: erledigte Schritte als Bitmaske und ob alles übersprungen wurde.</summary>
     public sealed class OnboardingProgress
     {

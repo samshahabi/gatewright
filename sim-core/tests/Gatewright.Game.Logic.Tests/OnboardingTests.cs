@@ -273,6 +273,29 @@ namespace Gatewright.Game.Logic.Tests
                 ok(m.Bubble(g, ui) == null, "Blase versteckt, solange blockiert");
                 ok(m.Bubble(g, Dorf()) != null, "Blase wieder da");
             });
+            test("Onboarding: Ära Ablauf, Willkommen und Einstellungen blockieren", () =>
+            {
+                ok(!OnboardingBlockers.IsBlocked(false, false, false, false), "nichts offen");
+                ok(OnboardingBlockers.IsBlocked(true, false, false, false), "alte Bestätigung");
+                ok(OnboardingBlockers.IsBlocked(false, true, false, false), "Ära Ablauf");
+                ok(OnboardingBlockers.IsBlocked(false, false, true, false), "Willkommen");
+                ok(OnboardingBlockers.IsBlocked(false, false, false, true), "Einstellungen");
+                // Ablauf mit echtem EraResetFlow: Dialog und Karte blockieren, danach wieder frei.
+                var f = new EraResetFlow();
+                ok(f.Open(true) && OnboardingBlockers.IsBlocked(false, f.BlocksInput, false, false), "Dialog blockiert");
+                ok(f.Confirm(true) && OnboardingBlockers.IsBlocked(false, f.BlocksInput, false, false), "Karte blockiert");
+                f.Advance(EraResetFlow.TotalSeconds + 1f);
+                ok(!OnboardingBlockers.IsBlocked(false, f.BlocksInput, false, false), "nach dem Ablauf frei");
+                // Ein laufender Hinweis verschwindet, solange ein Fenster offen ist, und kommt danach wieder.
+                var g = NewState();
+                var m = new OnboardingMachine(OnboardingProgress.New());
+                Settle(m, g, Dorf());
+                ok(m.Current == OnboardingStep.TapFarm, "Hinweis aktiv");
+                var ui = Dorf(); ui.Blocked = OnboardingBlockers.IsBlocked(false, false, true, false);
+                m.Update(g, ui, 0.1);
+                ok(m.Bubble(g, ui) == null && m.Current == OnboardingStep.TapFarm, "versteckt, nicht erledigt");
+                ok(m.Bubble(g, Dorf()) != null, "danach wieder da");
+            });
             test("Onboarding: anderer Tab fuehrt erst zum Dorf", () =>
             {
                 var g = NewState();

@@ -164,11 +164,15 @@ namespace Gatewright.Game
         public UiLayoutResult Layout { get { return layout; } }
         // ------------------------------------------------------------------ Onboarding (nur lesen)
 
-        /// <summary>Was gerade sichtbar ist, für UiOnboarding. Die Aera Bestaetigung blockiert Hinweise.</summary>
-        internal OnboardingUiState OnboardingState()
+        /// <summary>
+        /// Was gerade sichtbar ist, für UiOnboarding. Blockiert, solange die alte Ära Bestätigung, der Ära Reset Ablauf
+        /// (Dialog oder Übergangskarte), das Willkommen Fenster oder die Einstellungen offen sind (OnboardingBlockers).
+        /// </summary>
+        internal OnboardingUiState OnboardingState(bool welcomeOpen, bool settingsOpen)
         {
             OnboardingUiState s = new OnboardingUiState(tabs.Active, built && sheet.WantsOpen, (int)sheetBuilding);
-            s.Blocked = confirmGo != null && confirmGo.activeSelf;
+            s.Blocked = OnboardingBlockers.IsBlocked(confirmGo != null && confirmGo.activeSelf, eraFlow != null && eraFlow.Busy,
+                welcomeOpen, settingsOpen);
             return s;
         }
 
