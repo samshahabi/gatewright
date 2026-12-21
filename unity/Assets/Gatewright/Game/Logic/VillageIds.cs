@@ -53,7 +53,10 @@ namespace Gatewright.Game
         public const int Sky = -100;
         public const int Hills = -90;
         public const int Ground = -80;
+        /// <summary>Bauplatz und Gebäude der hinteren Reihe liegen hinter denen der vorderen.</summary>
+        public const int PlotBack = -6;
         public const int Plot = -5;
+        public const int BuildingBack = -2;
         public const int Building = 0;
         public const int Wall = 10;
         public const int Smoke = 20;

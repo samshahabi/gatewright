@@ -10,8 +10,12 @@ namespace Gatewright.Game
     {
         /// <summary>Pixel je Welteinheit für Gebäude und Mauer.</summary>
         public const float Ppu = 64f;
-        public const int PlotWidth = 70;
-        public const int PlotHeight = 6;
+        /// <summary>Erdfleck des leeren Bauplatzes (flache Ellipse). Die Szene skaliert ihn auf die Breite des Bauplatzes.</summary>
+        public const int PlotWidth = 80;
+        public const int PlotHeight = 20;
+        /// <summary>Deckkraft des Erdflecks innen und am Rand (dezent, Hintergrund scheint durch).</summary>
+        public const byte PlotAlphaInner = 110;
+        public const byte PlotAlphaRim = 170;
         public const int WallWidth = 60;
         public const int WallHeight = 210;
 
@@ -98,7 +102,10 @@ namespace Gatewright.Game
                     Put(px, w, h, x, y, r, g, b, a);
         }
 
-        /// <summary>Bauplatz (Stufe 0): flache, halbtransparente Platte mit Eckmarken.</summary>
+        /// <summary>
+        /// Bauplatz (Stufe 0): halbtransparenter Erdfleck als flache Ellipse mit etwas hellerem Rand und
+        /// zwei dunklen Furchen, leicht in der Farbe des Betriebs getönt. Außerhalb der Ellipse durchsichtig.
+        /// </summary>
         public static byte[] Plot(int biz, out int w, out int h)
         {
             biz = ClampBiz(biz);
@@ -106,9 +113,25 @@ namespace Gatewright.Game
             h = PlotHeight;
             byte[] px = new byte[w * h * 4];
             byte[] c = BizColor[biz];
-            Rect(px, w, h, 0, 0, w, h, c[0], c[1], c[2], 90);
-            Rect(px, w, h, 0, 0, 4, h, 255, 255, 255, 170);
-            Rect(px, w, h, w - 4, 0, 4, h, 255, 255, 255, 170);
+            // Erdbraun, zu 20 Prozent zur Betriebsfarbe gemischt.
+            byte er = (byte)(118 * 0.8f + c[0] * 0.2f);
+            byte eg = (byte)(90 * 0.8f + c[1] * 0.2f);
+            byte eb = (byte)(62 * 0.8f + c[2] * 0.2f);
+            float rx = w * 0.5f, ry = h * 0.5f;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = (x + 0.5f - rx) / rx, dy = (y + 0.5f - ry) / ry;
+                    float d = dx * dx + dy * dy;
+                    if (d > 1f) continue;
+                    bool rim = d > 0.72f;
+                    bool furrow = !rim && (y == h / 3 || y == (2 * h) / 3);
+                    if (rim) Put(px, w, h, x, y, Scale(er, 1.3f), Scale(eg, 1.3f), Scale(eb, 1.3f), PlotAlphaRim);
+                    else if (furrow) Put(px, w, h, x, y, Scale(er, 0.7f), Scale(eg, 0.7f), Scale(eb, 0.7f), PlotAlphaInner);
+                    else Put(px, w, h, x, y, er, eg, eb, PlotAlphaInner);
+                }
+            }
             return px;
         }
 

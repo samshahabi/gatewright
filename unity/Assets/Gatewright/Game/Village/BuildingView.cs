@@ -12,11 +12,13 @@ namespace Gatewright.Game
     public sealed class BuildingView : MonoBehaviour, IPointerClickHandler
     {
         /// <summary>Mindestgröße der Tippfläche in Welteinheiten (ca. Fingerbreite).</summary>
-        public const float MinTapSize = 1.0f;
+        public const float MinTapSize = VillageLayout.MinTapSize;
 
         public BuildingId Id { get; private set; }
         public int Stage { get; private set; } = -1;
         public BuildingArt Art { get; private set; }
+        /// <summary>Reihe aus VillageLayout (FrontRow oder BackRow). Bestimmt die Zeichenreihenfolge.</summary>
+        public int Row { get; private set; } = VillageLayout.FrontRow;
 
         /// <summary>Instanz Ereignis, zusätzlich zum statischen VillageEvents.OnBuildingTapped.</summary>
         public event System.Action<BuildingId> Tapped;
@@ -28,8 +30,11 @@ namespace Gatewright.Game
         SmokeEmitter _smoke;
         // Bauplatz Box für echte Bilder (Weltmaße). 0 = noch nicht gesetzt, dann bleibt die natürliche Größe.
         float _boxW, _boxH;
-        // Grundskalierung des echten Bildes (Contain in die Box mal Stufengröße), Platzhalter immer 1.
+        // Grundskalierung: echtes Bild Contain in die Box mal Stufengröße, Platzhalter auf die Box (siehe ApplyScale).
         float _baseScale = 1f;
+        // Fußpunkt aus dem Layout und Versatz für den transparenten Rand unter dem Fuß echter Bilder.
+        float _baseX, _baseY, _footDrop;
+        bool _placed;
 
         public SmokeEmitter Smoke { get { return _smoke; } }
 
@@ -58,7 +63,38 @@ namespace Gatewright.Game
             SetStage(s, false);
         }
 
-        /// <summary>Setzt die Box, in die ein echtes Bild (seitentreu, am Boden stehend) passen muss. Von VillageScene.Layout.</summary>
+        /// <summary>
+        /// Setzt Fußpunkt, Box und Reihe aus VillageLayout (von VillageScene.Layout). Der transparente Rand unter
+        /// dem Fuß echter Bilder wird über ArtFit.FootDrop ausgeglichen.
+        /// </summary>
+        public void Place(float x, float baseY, float boxW, float boxH, int row)
+        {
+            _baseX = x;
+            _baseY = baseY;
+            _placed = true;
+            Row = row;
+            if (_renderer != null && Stage >= 0) _renderer.sortingOrder = VillageLayout.SortingOrder(Row, Stage);
+            SetSlotBox(boxW, boxH);
+            ApplyPosition();
+        }
+
+        /// <summary>Mitte der Tippfläche in Weltkoordinaten (z. B. für Hinweise im Onboarding).</summary>
+        public Vector3 TapCenterWorld
+        {
+            get
+            {
+                if (_collider == null) return transform.position;
+                return transform.TransformPoint(new Vector3(_collider.offset.x, _collider.offset.y, 0f));
+            }
+        }
+
+        void ApplyPosition()
+        {
+            if (!_placed) return;
+            transform.localPosition = new Vector3(_baseX, _baseY - _footDrop, 0f);
+        }
+
+        /// <summary>Setzt die Box, in die ein echtes Bild (seitentreu, am Boden stehend) passen muss. Teil von Place.</summary>
         public void SetSlotBox(float width, float height)
         {
             _boxW = width;
@@ -83,7 +119,7 @@ namespace Gatewright.Game
             bool custom = sp != null;
             if (sp == null) sp = PlaceholderSprites.Building(Id, stage);
             _renderer.sprite = sp;
-            _renderer.sortingOrder = stage == 0 ? VillageLayers.Plot : VillageLayers.Building;
+            _renderer.sortingOrder = VillageLayout.SortingOrder(Row, stage);
             ApplyScale(sp, stage, custom);
 
             if (_smoke != null)
@@ -99,18 +135,21 @@ namespace Gatewright.Game
 
         /// <summary>
         /// Echte Bilder: seitentreu in die Bauplatz Box (ArtFit.Contain mal ArtFit.StageScale), Pivot unten Mitte, also am Boden.
-        /// Platzhalter behalten ihre Größe. Collider und Rauch werden in lokalen Maßen nachgeführt.
+        /// Platzhalter: Stufe 5 füllt die Box (ArtFit.PlaceholderScale), der leere Bauplatz ist ein Erdfleck in Bauplatzbreite
+        /// (ArtFit.PlotScale). Ohne Box (0) bleibt die natürliche Größe. Collider und Rauch werden in lokalen Maßen nachgeführt.
         /// </summary>
         void ApplyScale(Sprite sp, int stage, bool custom)
         {
             Vector3 size = sp.bounds.size;
             float scale = 1f;
-            if (custom)
-            {
-                float fit = ArtFit.Contain(size.x, size.y, _boxW, _boxH);
-                if (fit > 0f) scale = fit * ArtFit.StageScale(stage);
-            }
+            float fit;
+            if (custom) fit = ArtFit.Contain(size.x, size.y, _boxW, _boxH) * ArtFit.StageScale(stage);
+            else if (stage <= 0) fit = ArtFit.PlotScale(_boxW);
+            else fit = ArtFit.PlaceholderScale(_boxW, _boxH);
+            if (fit > 0f) scale = fit;
             _baseScale = scale;
+            _footDrop = custom ? ArtFit.FootDrop(sp.rect.height, size.y * scale) : 0f;
+            ApplyPosition();
             if (!_tap.Active && !_pop.Active) transform.localScale = new Vector3(scale, scale, 1f);
 
             // Tippfläche mindestens MinTapSize in Weltmaßen, deshalb durch die Skalierung teilen.
@@ -118,7 +157,8 @@ namespace Gatewright.Game
             float w = size.x < minLocal ? minLocal : size.x;
             float h = size.y < minLocal ? minLocal : size.y;
             _collider.size = new Vector2(w, h);
-            _collider.offset = new Vector2(0f, size.y * 0.5f);
+            // Unten bündig mit dem Fuß, damit die Tippfläche nicht in die Reihe davor ragt (wie VillageLayout.TapRect).
+            _collider.offset = new Vector2(0f, h * 0.5f);
 
             if (_smoke != null)
             {
