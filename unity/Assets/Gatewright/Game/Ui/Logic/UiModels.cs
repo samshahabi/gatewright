@@ -341,7 +341,10 @@ namespace Gatewright.Game
     public sealed class ShopPageModel
     {
         public const string NoAdsId = "no_ads";
+        /// <summary>Werbung hebt die Offline Obergrenze von OffCapH auf AdCapH (GatewrightParams).</summary>
         public const string OfflineDoubleId = "offline_double_ad";
+        public const string StarterId = "starter_pack";
+        public const string SupporterId = "supporter_pack";
 
         public string Title;
         public string NoticeText;
@@ -374,8 +377,27 @@ namespace Gatewright.Game
             offline.IsPlaceholder = true;
             offline.Voluntary = true;
 
-            m.Entries = new[] { noAds, offline };
+            m.Entries = new[]
+            {
+                noAds,
+                offline,
+                Iap(StarterId, GameTexts.ShopStarterTitle, GameTexts.ShopStarterBody),
+                Iap(SupporterId, GameTexts.ShopSupporterTitle, GameTexts.ShopSupporterBody),
+            };
             return m;
+        }
+
+        static ShopEntry Iap(string id, string title, string body)
+        {
+            var e = new ShopEntry();
+            e.Id = id;
+            e.Kind = ShopEntryKind.Iap;
+            e.Title = title;
+            e.Body = body;
+            e.StatusText = GameTexts.ShopStatusPlaceholder;
+            e.ButtonText = GameTexts.ShopButtonSoon;
+            e.IsPlaceholder = true;
+            return e;
         }
     }
 

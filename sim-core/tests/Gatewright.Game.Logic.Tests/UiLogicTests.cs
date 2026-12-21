@@ -635,9 +635,14 @@ namespace Gatewright.Game.Logic.Tests
             test("UI Modell: Shop Tab nur Platzhalter", () =>
             {
                 var s = ShopPageModel.Create();
-                ok(s.Title == "Shop" && s.Entries.Length == 2, "zwei Eintraege");
+                ok(s.Title == "Shop" && s.Entries.Length == 4, "vier Eintraege");
                 ok(s.Entries[0].Id == ShopPageModel.NoAdsId && s.Entries[0].Kind == ShopEntryKind.Iap && s.Entries[0].Title == "Keine Werbung", "Keine Werbung");
                 ok(s.Entries[1].Id == ShopPageModel.OfflineDoubleId && s.Entries[1].Kind == ShopEntryKind.RewardedAd, "Offline Werbung");
+                ok(s.Entries[2].Id == ShopPageModel.StarterId && s.Entries[2].Kind == ShopEntryKind.Iap && s.Entries[2].Title == "Startpaket", "Startpaket");
+                ok(s.Entries[3].Id == ShopPageModel.SupporterId && s.Entries[3].Kind == ShopEntryKind.Iap && s.Entries[3].Title == "Unterstützerpaket", "Unterstuetzerpaket");
+                ok(s.Entries.Length <= UiLayoutCalc.ShopMaxEntries, "alle Eintraege haben Platz");
+                var ids = new System.Collections.Generic.HashSet<string>();
+                foreach (var e in s.Entries) ok(ids.Add(e.Id), "Id eindeutig " + e.Id);
                 foreach (var e in s.Entries)
                 {
                     ok(e.IsPlaceholder && !e.ButtonEnabled, "Platzhalter ohne Kauf " + e.Id);
@@ -647,9 +652,18 @@ namespace Gatewright.Game.Logic.Tests
                     string all = e.Title + e.Body + e.StatusText + e.ButtonText;
                     bool digit = false; foreach (char c in all) if (char.IsDigit(c)) digit = true;
                     ok(!digit && !all.Contains("€") && !all.Contains("$"), "kein Preis " + e.Id);
+                    ok(!all.Contains("Juwel") && !all.Contains("Diamant") && !all.Contains("Premium"), "keine erfundene Premium Waehrung " + e.Id);
+                    ok(!e.GrantsPremium, "keine Premium Waehrung " + e.Id);
                 }
                 ok(s.Entries[1].Voluntary && !s.Entries[1].GrantsPremium, "Werbung freiwillig, keine Premium Waehrung");
                 ok(s.NoticeText.StartsWith("Platzhalter"), "Hinweis");
+            });
+            test("UI Modell: Shop Offline Werbung verdoppelt die Obergrenze", () =>
+            {
+                // Der Text sagt "doppelt so lange": das muss zu den Params passen (OffCapH 4, AdCapH 8).
+                var p = new GatewrightParams();
+                ok(p.AdCapH == 2 * p.OffCapH, "AdCapH ist doppelt OffCapH");
+                ok(GameTexts.ShopOfflineDoubleBody.Contains("doppelt") && GameTexts.ShopOfflineDoubleBody.Contains("freiwillig"), "Text sagt doppelt und freiwillig");
             });
             test("UI Modell: Shop Regeln fuer Werbung", () =>
             {
@@ -664,8 +678,8 @@ namespace Gatewright.Game.Logic.Tests
             {
                 foreach (float w in new[] { 1170f, 1000f, 1400f })
                 {
-                    var e = UiLayoutCalc.ShopPage(w, 2);
-                    ok(e.Entries.Length == 2, "zwei Karten");
+                    var e = UiLayoutCalc.ShopPage(w, 4);
+                    ok(e.Entries.Length == 4, "vier Karten");
                     ok(UiLayoutCalc.ShopPage(w, 99).Entries.Length == UiLayoutCalc.ShopMaxEntries && UiLayoutCalc.ShopPage(w, -1).Entries.Length == 0, "begrenzt");
                     var full = UiLayoutCalc.ShopPage(w, UiLayoutCalc.ShopMaxEntries);
                     var page = new UiRect(0f, 0f, w, UiLayoutCalc.ShopPageNeededH);
@@ -689,6 +703,7 @@ namespace Gatewright.Game.Logic.Tests
                 string[] all = { GameTexts.WallHpLabel, GameTexts.WallDangerLabel, GameTexts.WallEffectGuard, GameTexts.ShopNotice,
                     GameTexts.ShopNoAdsTitle, GameTexts.ShopNoAdsBody, GameTexts.ShopOfflineDoubleTitle, GameTexts.ShopOfflineDoubleBody,
                     GameTexts.ShopStatusPlaceholder, GameTexts.ShopButtonSoon, GameTexts.ShopRulesText,
+                    GameTexts.ShopStarterTitle, GameTexts.ShopStarterBody, GameTexts.ShopSupporterTitle, GameTexts.ShopSupporterBody,
                     GameTexts.WallHpValue(120, 150), GameTexts.WallDangerValue(1.2), GameTexts.WallDangerAfter(0.4), GameTexts.WallWave(10, true),
                     GameTexts.WallEffectHp(150, 169.5), GameTexts.WallEffectDps(6, 6.78), GameTexts.WallFalls(4, 1, 3),
                     GameTexts.WallRetreatRule(3, 3), GameTexts.WallRetreatWarning(3) };
@@ -697,7 +712,7 @@ namespace Gatewright.Game.Logic.Tests
             test("UI Modell: Shell enthaelt Mauer und Shop", () =>
             {
                 var m = UiModelBuilder.Build(NewState(), 0);
-                ok(m.Wall != null && m.Wall.Rows.Length == 3 && m.Shop != null && m.Shop.Entries.Length == 2, "Seiten da");
+                ok(m.Wall != null && m.Wall.Rows.Length == 3 && m.Shop != null && m.Shop.Entries.Length == 4, "Seiten da");
             });
         }
     }

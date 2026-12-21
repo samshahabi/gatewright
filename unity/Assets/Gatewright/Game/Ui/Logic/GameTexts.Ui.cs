@@ -43,7 +43,11 @@ namespace Gatewright.Game
         public const string ShopNoAdsTitle = "Keine Werbung";
         public const string ShopNoAdsBody = "Platzhalter: einmaliger Kauf im App Store. Preis folgt.";
         public const string ShopOfflineDoubleTitle = "Offline Zeit verdoppeln";
-        public const string ShopOfflineDoubleBody = "Platzhalter: Werbung ansehen, freiwillig.";
+        public const string ShopOfflineDoubleBody = "Platzhalter: offline doppelt so lange sammeln. Werbung ansehen, freiwillig.";
+        public const string ShopStarterTitle = "Startpaket";
+        public const string ShopStarterBody = "Platzhalter: einmaliges Paket für den Anfang. Inhalt und Preis folgen.";
+        public const string ShopSupporterTitle = "Unterstützerpaket";
+        public const string ShopSupporterBody = "Platzhalter: unterstützt die Entwicklung. Inhalt und Preis folgen.";
         public const string ShopStatusPlaceholder = "Noch nicht verfügbar";
         public const string ShopButtonSoon = "Bald";
         public const string ShopRulesText = "Werbung ist immer freiwillig. Es gibt keine Werbung für Premium Währung.";
