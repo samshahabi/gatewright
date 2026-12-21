@@ -43,6 +43,12 @@ public double WallHpAfterNextWave();         // max(0, WallHpCurrent() - DangerN
 Parameter in `GatewrightParams`: `WallHpMode = 1` (0 aus wie Referenz, 1 nur Spielermodus, 2 immer, nur für Balance Prüftests), `WallRegenPerSec = 0.01` (Anteil der Max HP je Sekunde, voll nach 100 s).
 Regeln: Eine Welle addiert `d * WallHp()` zu `WallDmg`; ist `d + WallDmg / WallHp() >= 1`, fällt die Mauer mit der bestehenden Fall Regel, danach `WallDmg = 0`. Mauer Ausbau lässt `WallDmg` gleich (aktuelle HP steigen um die Differenz). Offline nie Schaden, Regeneration über die echte Abwesenheit. `Reset()` setzt `WallDmg = 0`. Der Bot Modus (alle Referenztests) nutzt die Mechanik nicht.
 
+### Vorschau für den Ära Reset (nur lesen)
+```csharp
+public double GmFor(double meta);            // 1 + P.MetaBonus * meta, wie gm() der Referenz; Gm() = GmFor(Meta)
+public double GmAfterRun(double days);       // GmFor(Meta + Gain(days)), Einkommensfaktor nach EndRun(days), ändert nichts
+```
+
 `SaveData` (Agent A, Signaturen bleiben): `string SaveData.Save(GameState g)`, `GameState SaveData.Load(string json, GatewrightParams p, EraParams e)`. Kein `System.Text.Json` mehr (handgeschriebener Leser und Schreiber), gleiches Roundtrip Verhalten, das Feld `PlayerMode` wird mitgespeichert.
 
 ## Vom Speichern gelieferte API (Agent C), Namespace `Gatewright.Core.Persistence`

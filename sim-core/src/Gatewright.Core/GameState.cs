@@ -31,7 +31,9 @@ namespace Gatewright.Core
             Row = 0; T = 0; MaxStall = 0; CurStall = 0; MaxRow = 0; Retreats = 0; BossDone = -1; WallDmg = 0;
         }
         public static double Mult(int n) { int c = 0; foreach (var m in GatewrightParams.Miles) if (n >= m) c++; return Math.Pow(2, c); }
-        public double Gm() => 1 + P.MetaBonus * Meta;
+        public double Gm() => GmFor(Meta);
+        /// <summary>Dauerhafter Einkommensfaktor fuer einen Siegel Stand (wie gm() der Referenz).</summary>
+        public double GmFor(double meta) => 1 + P.MetaBonus * meta;
         public double Rate(int i, bool mo = false)
         {
             if (mo && !Mgr[i]) return 0; var b = GatewrightParams.Biz[i];
@@ -231,6 +233,8 @@ namespace Gatewright.Core
 
         public double Extras(double days, double b) => Math.Min(days * P.SiegeDaily * (1 + P.SiegeMetaFrac * Meta), P.ExtrasCap * b);
         public int Gain(double days) { int b = Pending(); return b + (int)Extras(days, b); }
+        /// <summary>Vorschau: Einkommensfaktor nach EndRun(days), ohne den Zustand zu aendern.</summary>
+        public double GmAfterRun(double days) => GmFor(Meta + Gain(days));
         public int EndRun(double days) { int gn = Gain(days); Meta += gn; NPrest++; Reset(); return gn; }
     }
 }
