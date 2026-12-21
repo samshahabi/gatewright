@@ -163,15 +163,15 @@ namespace Gatewright.Game
         public RectTransform Root { get { return root; } }
         public RectTransform GearSlot { get { return gearSlot; } }
         public UiLayoutResult Layout { get { return layout; } }
+        /// <summary>Aera Reset Dialog oder Uebergangskarte aktiv.</summary>
+        internal bool EraFlowBusy { get { return eraFlow != null && eraFlow.Busy; } }
+
         // ------------------------------------------------------------------ Onboarding (nur lesen)
 
         /// <summary>
         /// Was gerade sichtbar ist, für UiOnboarding. Blockiert, solange die alte Ära Bestätigung, der Ära Reset Ablauf
         /// (Dialog oder Übergangskarte), das Willkommen Fenster oder die Einstellungen offen sind (OnboardingBlockers).
         /// </summary>
-        /// <summary>Aera Reset Dialog oder Uebergangskarte aktiv.</summary>
-        internal bool EraFlowBusy { get { return eraFlow != null && eraFlow.Busy; } }
-
         internal OnboardingUiState OnboardingState(bool welcomeOpen, bool settingsOpen)
         {
             OnboardingUiState s = new OnboardingUiState(tabs.Active, built && sheet.WantsOpen, (int)sheetBuilding);
