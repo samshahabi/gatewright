@@ -28,6 +28,9 @@ public bool TryBuyDefense(DefenseKind k);
 public double WallHpNow();                   // = WallHp()
 public double DangerNextWave();              // Danger(Wave, Row, 1.0) ohne Varianz, nur Anzeige (0..1+)
 public double IncomePerSecond();             // = Income() (aktiv, mit Mauerfall Malus)
+public double BaseIncome(bool mo = false);    // Income ohne Mauerfall Malus (Income nutzt es)
+public double AdGoldReward();                 // Gold gegen Werbung: BaseIncome() * AdGoldMinutes * 60, aendert nichts
+public double GrantGiftGold(double amount);   // nur Gold, nicht EarnA/EarnO (Siegel unveraendert), gibt Betrag zurueck
 public enum DefenseKind { Wall = 0, Turret = 1, Guard = 2 }   // Anzeige: Mauer, Türme, Garde
 ```
 Regeln `PlayerMode == true`: `Tick()` ruft `Spend()` NICHT auf. `Offline()` kauft nur Verteidigung automatisch (kein Betriebskauf, keine Manager), damit die Mauer offline nicht fällt. Alles andere gleich. `Spend()` bleibt im Bot Modus unverändert.
@@ -84,30 +87,80 @@ Dateiname `save.json` im Ordner `dir`, Umschlag mit `Version`, `SavedAtUtcMs`, `
 - Einzige Stelle für die Zählung in der Anzeige: `Gatewright.Game.EraLogic` (Game/Logic/EraLogic.cs). Kern und Referenz bleiben unverändert.
 
 ## Monetarisierung (Schnittstellen, noch ohne SDK)
-Reine Logik in `unity/Assets/Gatewright/Game/Logic/Monetization.cs`, `Entitlements.cs`, `MonetizationControllers.cs` (Namespace `Gatewright.Game`, kein UnityEngine, Tests in `MonetizationTests.cs`).
+Reine Logik in `unity/Assets/Gatewright/Game/Logic/Monetization.cs`, `Entitlements.cs`, `MonetizationControllers.cs`, `InterstitialPolicy.cs` (Namespace `Gatewright.Game`, kein UnityEngine, Tests in `MonetizationTests.cs` und `AdsPacksTests.cs`).
 ```csharp
 public enum AdResult { Completed, Skipped, Failed }
-public interface IRewardedAds { bool IsReady(string placement); void Show(string placement, Action<AdResult> onDone); } // onDone genau einmal, auf dem Unity Main Thread
-public static class AdPlacements { const string OfflineDouble = "offline_double_ad"; }
-public static class ProductIds { NoAds = "no_ads", StarterPack = "starter_pack", SupporterPack = "supporter_pack"; }
+public interface IRewardedAds { bool IsReady(string placement); void Show(string placement, Action<AdResult> onDone); }      // freiwillig, onDone genau einmal, Main Thread
+public interface IInterstitialAds { bool IsReady(string placement); void Show(string placement, Action<AdResult> onDone); } // Pflichtwerbung, gleicher Vertrag
+public static class AdPlacements { OfflineDouble = "offline_double_ad"; WelcomeGold = "welcome_gold"; InterstitialBreak = "interstitial_break"; }
+public static class ProductIds { AdsFree = "adsfree", InstantRewards = "instant_rewards", StarterPack = "starter_pack", SupporterPack = "supporter_pack"; LegacyNoAds = "no_ads"; }
+public enum RewardMode { Ad, Instant, Hidden }   // AdRewardRules.Mode(Entitlements)
 public enum ProductStatus { Unavailable, Available, Owned, Pending }
 public enum PurchaseResult { Purchased, Cancelled, Failed, Pending }
 public sealed class ProductInfo { string Id; ProductStatus Status; string PriceText; } // PriceText nur vom Dienst, sonst null
 public interface IPurchases { bool IsReady { get; } ProductInfo GetProduct(string id); void Buy(string id, Action<string, PurchaseResult> onDone); void Restore(Action<string[], bool> onDone); }
 ```
-- Threading: Alle Callbacks von `IRewardedAds` und `IPurchases` müssen auf dem Unity Main Thread kommen. Die Belohnung ändert den `GameState` und speichert sofort. Ein SDK, das auf einem eigenen Thread meldet, holt den Aufruf selbst auf den Main Thread zurück (z. B. über eine Warteschlange im `Update`).
-- Implementierungen: `NullRewardedAds`, `NullPurchases` (nie bereit, Standard ohne SDK), `FakeRewardedAds`, `FakePurchases` (deterministisch, liefern keinen Preis).
-- `Entitlements`: gekaufte Produkt Ids in eigener Datei `entitlements.json` neben `save.json` (`{"Version":1,"Owned":["no_ads"]}`). Fehlt die Datei, gibt es keine Berechtigungen. `SaveData` und `save.json` bleiben unverändert.
-- `PurchaseController`: Kauf und Wiederherstellen, gekaufte Ids landen in `Entitlements` und werden gespeichert.
-- `OfflineAdController` ("Offline Zeit verdoppeln" = Obergrenze `OffCapH` auf `AdCapH`): Beim Laden rechnet `SaveService` wie bisher mit `adBoost = false`. Nach `AdResult.Completed` rechnet der Controller `min(HoursReal, AdCapH) - HoursCredited` Stunden mit `GameState.Offline(h, true)` nach. `OffWaveCap` gilt dabei für die ganze Abwesenheit. Ergebnis gleich wie Laden mit `adBoost = true` (Test). Angebot nur wenn `Capped`, nie bei Skipped oder Failed, bleibt bei einem kurzen Neuladen (App Pause während der Werbung) stehen. Nach einer verbuchten Belohnung ruft der Controller sofort `saveNow` (Konstruktor Parameter, in Unity `GameRunner.SaveNow` über `MonetizationRuntime.Init(dir, state, saveNow)`).
-- `ShopPageModel.Create(PurchaseController, OfflineAdController)`: Status je Eintrag (`ShopEntryState` Placeholder, Available, Owned, Unavailable, Pending). Ohne bereiten Dienst bleibt der Platzhalter mit gesperrtem Knopf. `ShopPageModel.Create()` bleibt reiner Platzhalter.
-- Willkommen Fenster (neue Oberfläche, `UiWelcome`): Knopf "Länger sammeln, Werbung ansehen" über `MonetizationRuntime.OfflineAd`. Sichtbar nur bei erreichtem Maximum mit Mehrwert (`WelcomeSheetModel.AdVisible`), aktiv nur mit `CanShow` (`WelcomeSheetModel.WithAd`), nach `Completed` neue Werte über `WelcomeSheetModel.AfterAd`. Der Shop Eintrag nutzt dasselbe Angebot.
-- Unity: `Game/MonetizationRuntime.cs` (statisch, kein MonoBehaviour). `GameRunner` ruft `Init` nach dem Laden und `OnOfflineReport` bei jedem Laden. `UiShell.Shop.cs` setzt Status und Knöpfe. Scripting Define `GATEWRIGHT_FAKE_STORE` schaltet die Fake Dienste ein, abgesichert mit `#if GATEWRIGHT_FAKE_STORE && (UNITY_EDITOR || DEVELOPMENT_BUILD)`, sonst Null Dienste. Ein echtes SDK meldet sich über `MonetizationRuntime.Register(ads, purchases)` vor `Init`.
+- Threading: Alle Callbacks von `IRewardedAds`, `IInterstitialAds` und `IPurchases` müssen auf dem Unity Main Thread kommen. Ein SDK, das auf einem eigenen Thread meldet, holt den Aufruf selbst zurück (z. B. Warteschlange im `Update`).
+- Implementierungen: `Null*` (nie bereit, Standard ohne SDK) und `Fake*` (deterministisch, keine Preise) für Rewarded, Interstitial und Käufe.
 
-Regeln: Rewarded Ads nur freiwillig, nie für Premium Währung, kein Interstitial, kein Banner (die Schnittstelle kennt nur Rewarded). Offline Cap hängt nie am Kauf: `Entitlements` (auch `no_ads`) ändern die Offline Obergrenze nicht. Keine erfundenen Preise.
+### Produkte (Entscheidung Sam, 21.12.2026)
+| Id | Shop Titel | Wirkung |
+|---|---|---|
+| `adsfree` | Adsfree | Keine Pflichtwerbung, Werbeknöpfe ausgeblendet |
+| `instant_rewards` | Werbebelohnungen sofort | Werbe Belohnungen per Klick ohne Werbung |
+| `starter_pack` | Startpaket | Inhalt offen |
+| `supporter_pack` | Unterstützerpaket | Inhalt offen |
 
-Fehlt für das echte SDK:
-- Kauf: Unity IAP (com.unity.purchasing) oder StoreKit 2, Produkte in App Store Connect anlegen, Belegprüfung (lokal oder Server), Umgang mit `Pending` (Ask to Buy), Knopf "Käufe wiederherstellen" (Pflicht bei Apple, steht im Einstellungs Panel, an `PurchaseController.Restore` über `MonetizationRuntime.RestorePurchases`).
-- Werbung: AdMob oder Unity Ads (LevelPlay) als `IRewardedAds`, Vorladen, Zeitlimit, Fehler als `Failed`.
-- iOS: App Tracking Transparency Abfrage (`NSUserTrackingUsageDescription`), SKAdNetwork Ids in der Info.plist, Datenschutz Einwilligung (UMP oder eigener Dialog für EU).
+- `entitlements.json` (`{"Version":1,"Owned":["adsfree"]}`): Die alte Id `no_ads` gilt beim Lesen und Gutschreiben als `adsfree` (`ProductIds.Normalize`). Fehlt die Datei, gibt es keine Berechtigungen.
+- Shop Reihenfolge: Adsfree, Werbebelohnungen sofort, Offline Zeit verdoppeln (Rewarded), Startpaket, Unterstützerpaket (`UiLayoutCalc.ShopMaxEntries = 5`). Texte ohne Preis, der Preis kommt nur vom Dienst (`PriceText`).
+- Matrix (`AdRewardRules`):
+
+| Pakete | Werbeknöpfe | Knopftext | Pflichtwerbung |
+|---|---|---|---|
+| keins | sichtbar, Werbung ansehen | "Ansehen", "Länger sammeln, Werbung ansehen", "+X Gold, Werbung ansehen" | ja, nach Regeln |
+| nur adsfree | ausgeblendet, keine Belohnung | | nein |
+| nur instant_rewards | sichtbar, sofort ohne Werbung | "Sofort abholen", "Länger sammeln, sofort abholen", "+X Gold, sofort abholen" | ja, nach Regeln |
+| beide | sichtbar, sofort ohne Werbung | wie oben | nein |
+
+- `EntitledRewardedAds` legt die Pakete vor den Rewarded Dienst: Instant meldet sofort `Completed` (auch ohne SDK), Hidden ist nie bereit, sonst der echte Dienst. Nach einer echten Werbung (nicht Failed) meldet er das an die Interstitial Policy (Abstand).
+
+### Freiwillige Werbung (Rewarded)
+- `OfflineAdController` ("Offline Zeit verdoppeln" = Obergrenze `OffCapH` 4 h auf `AdCapH` 8 h): Beim Laden rechnet `SaveService` mit `adBoost = false`. Nach `Completed` rechnet der Controller `min(HoursReal, AdCapH) - HoursCredited` Stunden mit `GameState.Offline(h, true)` nach, `OffWaveCap` gilt für die ganze Abwesenheit. Nie bei Skipped oder Failed. Nach Gutschrift sofort `saveNow`.
+- `WelcomeGoldController` (Platzierung `welcome_gold`, "Gold gegen Werbung"): Angebot nur nach echter Abwesenheit ab `GatewrightParams.AdGoldMinAwayH` (0,5 h), nie bei zurückgestellter Uhr. Betrag `GameState.AdGoldReward()` = `BaseIncome() * AdGoldMinutes * 60` (30 min Einkommen ohne Abzug durch Mauerfall), beim Angebot festgelegt und genau so gebucht. Gutschrift über `GameState.GrantGiftGold`: nur `Gold`, nicht `EarnA`/`EarnO`, ändert also die Siegel nicht. Höchstens einmal pro Willkommen Fenster (`Dismiss` bei "Einsammeln"), nach Completed sofort `saveNow`.
+- `Invalidate()` an beiden Controllern: `GameRunner.ResetGame` und `DoEraReset` rufen `MonetizationRuntime.InvalidateOffers()`. Ein Generationszähler sorgt dafür, dass eine gerade laufende Werbung danach nichts mehr bucht.
+- Willkommen Fenster: Einsammeln, darunter Gold Knopf (falls Angebot), darunter "Länger sammeln" (falls Maximum erreicht). `WelcomeSheetModel.WithAd(canShow, showing, mode)`, `WithGold(...)`, `AfterAd`, `AfterGold`, Layout `UiModalLayout.Welcome(..., adVisible, goldVisible)`.
+
+### Pflichtwerbung (Interstitial)
+`InterstitialPolicy.Decide(AdBreak, AdBreakContext, adsFree, nowSec)` (Zeit als Unix Sekunden von außen), `InterstitialController.TryShow`. Regeln in dieser Reihenfolge:
+1. Nie mit `adsfree`.
+2. Nur an natürlichen Pausen: `WelcomeClosed` ("Einsammeln" gedrückt), `EraTransitionDone` (Karte "Ära N beginnt" ganz ausgeblendet, nur nach echtem Reset). `TabShop` und `TabEra` nur mit `InterstitialOnTabSwitch` (Standard aus, Unity meldet sie noch nicht).
+3. Nie während Onboarding Hinweis, Kauf, Dialog (Willkommen, Einstellungen, Ära Dialog, Gebäudekarte), Übergangskarte oder einer laufenden Werbung.
+4. Uhr zurückgestellt: nichts zeigen, Zeitpunkte auf jetzt, Intervall beginnt neu.
+5. Nicht in den ersten Sitzungen, Spielzeit in der Sitzung, Obergrenze je Sitzung, Mindestabstand, Abstand nach Rewarded.
+
+| Parameter (`MonetizationParams`) | Start |
+|---|---|
+| `InterstitialMinSessionsBeforeFirst` | 2 (frühestens Sitzung 3) |
+| `InterstitialMinPlaySecondsInSession` | 180 |
+| `InterstitialMinSecondsBetween` | 300 |
+| `InterstitialMaxPerSession` | 3 |
+| `InterstitialMinSecondsAfterRewarded` | 120 |
+| `InterstitialOnTabSwitch` | false |
+| `SessionGapSeconds` (neue Sitzung nach Hintergrund) | 1800 |
+
+- Sitzungen: App Start (`MonetizationRuntime.Init`) und Rückkehr nach mindestens `SessionGapSeconds` (`OnReturn`). Zähler und letzte Pflichtwerbung in `ads_state.json` (`{"Version":1,"Sessions":3,"LastInterstitial":1766300000}`), fehlt die Datei, beginnt alles bei 0 (bestehende Spieler sehen frühestens in ihrer dritten Sitzung nach dem Update Pflichtwerbung). "Spielstand zurücksetzen" löscht diese Datei nicht.
+- Gezählt wird nur eine sichtbare Pflichtwerbung (Completed oder Skipped), Failed zählt nicht.
+- Unity: `UiWelcome.Collected` und `UiEraResetFlow` rufen `MonetizationRuntime.RequestBreak`, `UiHost` prüft im nächsten Frame mit `AdBreakContext` (`ProcessBreak`), die Pause verfällt danach.
+
+### Unity
+`Game/MonetizationRuntime.cs` (statisch). `GameRunner` ruft `Init`, `OnOfflineReport`, `OnReturn`, `Frame` (Spielzeit) und `InvalidateOffers`. Scripting Define `GATEWRIGHT_FAKE_STORE` schaltet die Fake Dienste ein, abgesichert mit `#if GATEWRIGHT_FAKE_STORE && (UNITY_EDITOR || DEVELOPMENT_BUILD)`, sonst Null Dienste. Ein echtes SDK meldet sich über `MonetizationRuntime.Register(ads, purchases, interstitials)` vor `Init`.
+
+Regeln: Rewarded nur freiwillig, nie für Premium Währung. Kein Banner. Offline Cap 4 h, mit Rewarded oder `instant_rewards` 8 h. Keine erfundenen Preise.
+
+### Beim echten SDK beachten
+- Kauf: Unity IAP oder StoreKit 2, Produkte `adsfree`, `instant_rewards`, `starter_pack`, `supporter_pack` als non consumable in App Store Connect, Belegprüfung, `Pending` (Ask to Buy), "Käufe wiederherstellen" (in den Einstellungen).
+- Werbung: AdMob oder LevelPlay als `IRewardedAds` und `IInterstitialAds`. Frequency Capping im SDK oder Mediation Dashboard nie lockerer als `MonetizationParams` einstellen (am besten aus, die Policy entscheidet). Vorladen, Zeitlimit, Fehler als `Failed`, Audio und `Time.timeScale` während der Werbung pausieren, Callback erst nach dem Schließen.
+- iOS: App Tracking Transparency Abfrage (`NSUserTrackingUsageDescription`) vor der ersten personalisierten Anfrage, also vor dem ersten Laden einer Werbung; ohne Zustimmung nur nicht personalisierte Werbung. SKAdNetwork Ids in der Info.plist. EU: Einwilligung (UMP oder IAB TCF CMP) vor ATT.
+- Kinder und Alterseinstufung: Altersfreigabe in App Store Connect festlegen. Falls die App Kinder anspricht oder unter 13 genutzt wird: Kids Category Regeln (keine Drittanbieter Werbung mit Tracking), COPPA Flags im SDK (`tagForChildDirectedTreatment`, Unter Altersgrenze), Werbeinhalte im SDK auf passende Einstufung (z. B. G oder PG) begrenzen.
 - App Store: Datenschutz Label (Nutzungsdaten, Geräte Id durch das Werbe SDK), Privacy Manifest des SDK prüfen.
+
