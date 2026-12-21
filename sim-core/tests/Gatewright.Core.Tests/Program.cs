@@ -115,6 +115,15 @@ Test("Prestige Gain: sqrt Formel und Extras Cap 35 Prozent", () =>
     True(g.Pending() == (int)Math.Floor(Math.Sqrt(4e8 / 1e7)), "pending " + g.Pending());
     Near(Math.Min(0.35 * 10, 2.0 * 100), g.Extras(100, 10), 1e-9, "Extras Cap");
 });
+Test("Prestige Vorschau: GmAfterRun gleich Gm nach EndRun, Zustand unveraendert", () =>
+{
+    var g = new GameState(new GatewrightParams(), EraParams.B); g.Meta = 12; g.EarnA = 4e8;
+    Near(1 + 0.05 * 12, g.Gm(), 1e-12, "gm Referenz");
+    int gain = g.Gain(2); double pre = g.GmAfterRun(2);
+    True(g.Meta == 12 && g.NPrest == 0 && g.EarnA == 4e8, "Vorschau aendert nichts");
+    Near(1 + 0.05 * (12 + gain), pre, 1e-12, "Vorschau Formel");
+    g.EndRun(2); Near(g.Gm(), pre, 1e-12, "Vorschau gleich echtem Reset");
+});
 Test("Save/Load Roundtrip: identischer Zustand und identische Fortsetzung", () =>
 {
     var g = new GameState(new GatewrightParams(), EraParams.B); for (int i = 0; i < 3000; i++) g.Tick(); g.Offline(4, false);
