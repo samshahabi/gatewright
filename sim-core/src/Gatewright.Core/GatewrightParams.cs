@@ -41,6 +41,13 @@ namespace Gatewright.Core
         public int RetreatAfter = 3, RetreatWaves = 3;   // python: hard coded 3 / 3
         public double FallSeconds = 30, FallIncomeFactor = 0.25;  // python: hard coded
 
+        // Laufende Mauer HP (nicht im Referenzmodell wall_sim_v2b.py, eigene Mechanik, ENTWURF).
+        /// <summary>0 = aus (Referenz, Mauer startet jede Welle voll), 1 = nur im Spielermodus (Standard), 2 = immer (auch Bot, nur fuer Balance Pruefung).</summary>
+        public int WallHpMode = 1;
+        /// <summary>Regeneration je Sekunde als Anteil der maximalen Mauer HP. 0,01 = voll nach 100 s, 60 Prozent je Wellenabstand (60 s).
+        /// Wellen bis 60 Prozent Gefahr heilen bis zur naechsten Welle aus, nur dicht folgende harte Wellen summieren sich.</summary>
+        public double WallRegenPerSec = 0.01;
+
         public GatewrightParams Clone()
         {
             var p = (GatewrightParams)MemberwiseClone();

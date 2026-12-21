@@ -31,7 +31,7 @@ namespace Gatewright.Core
             Num(sb, "Falls", g.Falls); Num(sb, "Attempts", g.Attempts); Num(sb, "Row", g.Row);
             Num(sb, "MaxRow", g.MaxRow); Num(sb, "Retreats", g.Retreats); Num(sb, "BossDone", g.BossDone);
             Num(sb, "Wt", g.Wt); Num(sb, "FallT", g.FallT); Num(sb, "T", g.T);
-            Num(sb, "MaxStall", g.MaxStall); Num(sb, "CurStall", g.CurStall);
+            Num(sb, "MaxStall", g.MaxStall); Num(sb, "CurStall", g.CurStall); Num(sb, "WallDmg", g.WallDmg);
             Key(sb, "PlayerMode"); sb.Append(g.PlayerMode ? "true" : "false");
             return sb.Append('}').ToString();
         }
@@ -76,6 +76,8 @@ namespace Gatewright.Core
             g.Wt = F(f, "Wt", g.Wt); g.FallT = F(f, "FallT", g.FallT); g.T = F(f, "T", g.T);
             g.MaxStall = F(f, "MaxStall", g.MaxStall); g.CurStall = F(f, "CurStall", g.CurStall);
             g.PlayerMode = B(f, "PlayerMode", g.PlayerMode);
+            // Fehlt in alten Saves: 0 = volle Mauer. Negativer Schaden ist ungueltig und wird auf 0 begrenzt.
+            g.WallDmg = Math.Max(0.0, F(f, "WallDmg", 0.0));
             return g;
         }
 
