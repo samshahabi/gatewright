@@ -185,6 +185,8 @@ namespace Gatewright.Game
             _g = new GameState(_p, _e);
             _g.PlayerMode = true;
             _pendingWelcome = null;
+            // Offene Werbe Angebote gehoeren zum alten Spiel (auch waehrend einer laufenden Werbung).
+            MonetizationRuntime.InvalidateOffers();
             _acc.Reset();
             _life.ResetTimer();
             _view.ResetTracking(_g);
@@ -270,6 +272,7 @@ namespace Gatewright.Game
         {
             int gain = EraResetAction.TryReset(_g, ViewModelBuilder.RunDays(_g), SaveNow);
             if (gain < 0) return -1;
+            MonetizationRuntime.InvalidateOffers();
             _life.ResetTimer();
             _view.ResetTracking(_g);
             _dirty = true;

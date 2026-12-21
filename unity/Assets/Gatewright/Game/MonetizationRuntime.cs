@@ -49,6 +49,12 @@ namespace Gatewright.Game
             Purchases = new PurchaseController(purchases, Entitlements.Load(dir), delegate (Entitlements e) { e.Save(dir); });
         }
 
+        /// <summary>Spielstand zurueckgesetzt oder Aera Reset: offene Werbe Angebote ungueltig, laufende Werbung bucht nichts.</summary>
+        public static void InvalidateOffers()
+        {
+            if (OfflineAd != null) OfflineAd.Invalidate();
+        }
+
         public static void OnOfflineReport(OfflineReport report)
         {
             if (OfflineAd != null) OfflineAd.OnOfflineReport(report);

@@ -258,6 +258,70 @@ namespace Gatewright.Game.Logic.Tests
                 ok(pc.Entitlements.AdsFree, "Kauf da");
             });
 
+            // ---------------------------------------------------------------- Reset verwirft Angebote
+            test("Reset: Spielstand zuruecksetzen verwirft Offline und Gold Angebot", () =>
+            {
+                OfflineReport r;
+                var g = LoadAfter(Prepared(), 10, false, out r);
+                GameState cur = g;
+                var ads = new FakeRewardedAds();
+                var off = new OfflineAdController(() => cur, ads);
+                var gold = new WelcomeGoldController(() => cur, ads);
+                off.OnOfflineReport(r); gold.OnOfflineReport(r);
+                cur = new GameState(new GatewrightParams(), new EraParams()) { PlayerMode = true };
+                off.Invalidate(); gold.Invalidate();
+                string before = SaveData.Save(cur);
+                ok(!off.HasOffer && !gold.HasOffer && !off.Request(null) && !gold.Request(null), "kein Angebot");
+                ok(SaveData.Save(cur) == before && ads.ShowCount == 0, "neues Spiel unberuehrt");
+            });
+
+            test("Reset: waehrend laufender Werbung bucht nichts", () =>
+            {
+                OfflineReport r;
+                var g = LoadAfter(Prepared(), 10, false, out r);
+                GameState cur = g;
+                var ads = new FakeRewardedAds { AutoResolve = false };
+                int saves = 0;
+                var off = new OfflineAdController(() => cur, ads, () => saves++);
+                var gold = new WelcomeGoldController(() => cur, ads, () => saves++);
+                off.OnOfflineReport(r); gold.OnOfflineReport(r);
+                OfflineAdOutcome o = null;
+                ok(off.Request(x => o = x) && off.IsShowing, "Offline Werbung laeuft");
+                cur = new GameState(new GatewrightParams(), new EraParams()) { PlayerMode = true };
+                off.Invalidate(); gold.Invalidate();
+                string before = SaveData.Save(cur);
+                ads.Resolve(AdResult.Completed);
+                ok(o != null && o.Result == AdResult.Completed && !o.Applied && saves == 0, "Completed bucht nicht");
+                ok(SaveData.Save(cur) == before && !off.HasOffer, "neues Spiel unberuehrt");
+                // Gold: dieselbe Lage
+                var cur2 = LoadAfter(Prepared(), 10, false, out r);
+                cur = cur2;
+                gold.OnOfflineReport(r);
+                GoldAdOutcome go = null;
+                ok(gold.Request(x => go = x) && gold.IsShowing, "Gold Werbung laeuft");
+                gold.Invalidate();
+                double g0 = cur2.Gold;
+                ads.Resolve(AdResult.Completed);
+                ok(go != null && !go.Applied && cur2.Gold == g0 && saves == 0, "Gold nicht gebucht");
+            });
+
+            test("Reset: Aera Reset verwirft Angebot (gleicher GameState)", () =>
+            {
+                OfflineReport r;
+                var g = LoadAfter(Prepared(), 10, false, out r);
+                var ads = new FakeRewardedAds();
+                var off = new OfflineAdController(() => g, ads);
+                var gold = new WelcomeGoldController(() => g, ads);
+                off.OnOfflineReport(r); gold.OnOfflineReport(r);
+                ok(off.HasOffer && gold.HasOffer, "Angebote vorher");
+                g.EndRun(1.0);
+                off.Invalidate(); gold.Invalidate();
+                string before = SaveData.Save(g);
+                ok(!off.Request(null) && !gold.Request(null) && SaveData.Save(g) == before, "nach Aera Reset nichts");
+                off.OnOfflineReport(r); gold.OnOfflineReport(r);
+                ok(off.HasOffer && gold.HasOffer, "neue Abwesenheit gibt wieder Angebote");
+            });
+
             // ---------------------------------------------------------------- Kaeufe
             test("Monetarisierung: Kaufen und Wiederherstellen", () =>
             {
