@@ -148,6 +148,8 @@ namespace Gatewright.Game
         readonly Action saveNow;
         double amount;
         bool showing;
+        /// <summary>Fenster wurde geschlossen, waehrend die Werbung lief: Angebot verfaellt nach dem Ergebnis, auch bei Skipped oder Failed.</summary>
+        bool dismissPending;
         int generation;
 
         public WelcomeGoldController(Func<GameState> state, IRewardedAds ads, Action saveNow = null)
@@ -184,11 +186,14 @@ namespace Gatewright.Game
             amount = a;
         }
 
-        /// <summary>Willkommen Fenster geschlossen: Angebot weg (nicht waehrend einer laufenden Werbung).</summary>
-        public void Dismiss() { if (!showing) amount = 0; }
+        /// <summary>
+        /// Willkommen Fenster geschlossen: Angebot weg. Laeuft gerade eine Werbung, bleibt der Betrag bis zum Ergebnis
+        /// (Completed bucht ihn noch), danach verfaellt das Angebot in jedem Fall (einmal pro Willkommen Fenster).
+        /// </summary>
+        public void Dismiss() { if (showing) dismissPending = true; else amount = 0; }
 
         /// <summary>Spielstand zurueckgesetzt oder Aera Reset: Angebot ungueltig, auch waehrend einer laufenden Werbung.</summary>
-        public void Invalidate() { generation++; amount = 0; }
+        public void Invalidate() { generation++; amount = 0; dismissPending = false; }
 
         /// <summary>Werbung zeigen (oder mit instant_rewards sofort gutschreiben). onDone genau einmal, wenn true.</summary>
         public bool Request(Action<GoldAdOutcome> onDone)
@@ -210,6 +215,7 @@ namespace Gatewright.Game
                     o.Applied = o.Gold > 0;
                     amount = 0;
                 }
+                if (dismissPending) { amount = 0; dismissPending = false; }
                 if (o.Applied && saveNow != null) saveNow();
                 if (onDone != null) onDone(o);
             });

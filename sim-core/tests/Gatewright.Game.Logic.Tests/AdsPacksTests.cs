@@ -178,6 +178,36 @@ namespace Gatewright.Game.Logic.Tests
                 ok(!back.GoldVisible, "Uhr zurueck kein Gold Knopf");
             });
 
+            test("Gold Werbung: Einsammeln waehrend der Werbung, dann Skipped oder Failed, Angebot verfaellt", () =>
+            {
+                foreach (AdResult res in new[] { AdResult.Skipped, AdResult.Failed })
+                {
+                    OfflineReport r;
+                    var g = LoadAfter(Prepared(), 2, out r);
+                    int saves = 0;
+                    var ads = new FakeRewardedAds { AutoResolve = false };
+                    var c = new WelcomeGoldController(() => g, ads, () => saves++);
+                    c.OnOfflineReport(r);
+                    GoldAdOutcome o = null;
+                    ok(c.Request(x => o = x) && c.IsShowing, "laeuft " + res);
+                    c.Dismiss();
+                    ok(c.HasOffer, "waehrend der Werbung noch da " + res);
+                    double g0 = g.Gold;
+                    ads.Resolve(res);
+                    ok(o != null && !o.Applied && g.Gold == g0 && saves == 0, "nichts gebucht " + res);
+                    ok(!c.HasOffer && c.Amount == 0 && !c.CanShow && !c.Request(null), "Angebot verfallen " + res);
+                    c.OnOfflineReport(r);
+                    ok(c.HasOffer, "neue Abwesenheit gibt wieder ein Angebot " + res);
+                }
+                // Ohne Dismiss bleibt das Angebot nach Skipped bestehen (Spieler darf es noch einmal versuchen).
+                OfflineReport r2;
+                var g2 = LoadAfter(Prepared(), 2, out r2);
+                var ads2 = new FakeRewardedAds { NextResult = AdResult.Skipped };
+                var c2 = new WelcomeGoldController(() => g2, ads2);
+                c2.OnOfflineReport(r2);
+                ok(c2.Request(null) && c2.HasOffer && c2.CanShow, "ohne Einsammeln bleibt das Angebot");
+            });
+
             test("Gold Werbung: nur Betriebe mit Manager, ohne Manager kein Angebot", () =>
             {
                 OfflineReport r;
