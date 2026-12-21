@@ -57,3 +57,8 @@ Dateiname `save.json` im Ordner `dir`, Umschlag mit `Version`, `SavedAtUtcMs`, `
 - Beim Start `SaveService.LoadOrNew(Application.persistentDataPath, ...)`, speichert alle 20 s, bei `OnApplicationPause(true)`, `OnApplicationFocus(false)` und `OnApplicationQuit`.
 - Zeigt: Gold und Einkommen je Sekunde, fünf Betriebe (Stufe, Kosten, Kaufen, Manager kaufen), Verteidigung (Mauer, Türme, Garde mit Stufe, Kosten, Kaufen), Welle mit Fortschrittsbalken und Gefahr der nächsten Welle, Ära, Mauerfall Meldung (kurz einblenden, wenn `Falls` steigt), Willkommen zurück Fenster nach Offline mit `OfflineReport`, Prestige Bereich (Siegel, Gewinn bei Reset, Knopf nur wenn `CanPrestige()`), kleines Hilfe Etikett.
 - Texte Deutsch, knapp, keine Gedankenstriche. Zahlen kurz formatieren (1,2K, 3,4M, 5,6B und so weiter bis Dezillion Stil Abkürzungen, mit Kultur unabhängiger Formatierung).
+
+## Begriffe Ära und Abschnitt (Entscheidung Sam, Option A)
+- Ära: ein Lauf zwischen zwei Ära Resets, Ära 1 ist der erste Lauf (`NPrest + 1`). Die fünf Dorf Hintergründe folgen den Läufen, ab Ära 5 bleibt das letzte Bild.
+- Abschnitt: `EraLen` Wellen, die letzte ist die Bosswelle. In `reference/wall_sim_v2b.py` und im Kern heißt das "Aera" (`era = wave // era_len`, `BossDone`, `TargetEra()`, beide 0 basiert). Für Spieler heißt es Abschnitt, 1 basiert. Der Reset Hinweis nennt den Boss von Abschnitt `TargetEra() + 1`.
+- Einzige Stelle für die Zählung in der Anzeige: `Gatewright.Game.EraLogic` (Game/Logic/EraLogic.cs). Kern und Referenz bleiben unverändert.

@@ -115,7 +115,7 @@ namespace Gatewright.Game
         /// <summary>Zwei kurze Saetze: was ein Aera Reset bringt und was bleibt.</summary>
         public string ExplainText;
 
-        public static PrestigeModel Create(double seals, int gainAtReset, bool canPrestige, bool bossDone, bool businessesOk, int targetEraNumber)
+        public static PrestigeModel Create(double seals, int gainAtReset, bool canPrestige, bool bossDone, bool businessesOk, int targetStageNumber)
         {
             var m = new PrestigeModel();
             m.SealText = "Siegel " + NumberFormat.Format(seals);
@@ -128,7 +128,7 @@ namespace Gatewright.Game
             }
             else
             {
-                m.HintText = "Boss der Ära " + targetEraNumber.ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + (bossDone ? "besiegt" : "offen")
+                m.HintText = GameTexts.BossOfStage(targetStageNumber) + ": " + (bossDone ? "besiegt" : "offen")
                     + "\nMindeststufen der Betriebe: " + (businessesOk ? "erreicht" : "offen");
             }
             return m;

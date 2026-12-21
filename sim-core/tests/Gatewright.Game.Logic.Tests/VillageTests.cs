@@ -98,18 +98,18 @@ namespace Gatewright.Game.Logic.Tests
                 assertTrue(m.Owned[2] == 7, "Anzahl wird trotzdem übernommen");
                 assertTrue(before == 0 && g.Own[2] == 7, "GameState nicht verändert");
                 g.Wave = g.P.EraLen * 2;
-                assertTrue(m.Refresh(g) && m.EraIndex == 2, "Ära 2");
+                assertTrue(!m.Refresh(g) && m.EraIndex == 0, "Welle ändert das Ära Bild nicht");
+                g.NPrest = 2;
+                assertTrue(m.Refresh(g) && m.EraIndex == 2, "Ära 3 (zwei Resets) zeigt Bild 2");
             });
 
             test("Dorf Modell: Ära Index begrenzt, null sicher", () =>
             {
-                assertTrue(VillageModel.EraIndexFor(0, 10) == 0, "Welle 0");
-                assertTrue(VillageModel.EraIndexFor(9, 10) == 0, "Welle 9");
-                assertTrue(VillageModel.EraIndexFor(10, 10) == 1, "Welle 10");
-                assertTrue(VillageModel.EraIndexFor(49, 10) == 4, "Welle 49");
-                assertTrue(VillageModel.EraIndexFor(500, 10) == 4, "weit darüber");
-                assertTrue(VillageModel.EraIndexFor(-3, 10) == 0, "negativ");
-                assertTrue(VillageModel.EraIndexFor(30, 0) == 0, "EraLen 0");
+                assertTrue(EraLogic.BackgroundIndexFor(0) == 0, "kein Reset");
+                assertTrue(EraLogic.BackgroundIndexFor(1) == 1, "ein Reset");
+                assertTrue(EraLogic.BackgroundIndexFor(4) == 4, "vier Resets");
+                assertTrue(EraLogic.BackgroundIndexFor(500) == 4, "weit darüber");
+                assertTrue(EraLogic.BackgroundIndexFor(-3) == 0, "negativ");
                 var m = VillageModel.Build(null);
                 assertTrue(m.EraIndex == 0 && m.Stages[0] == 0, "null GameState");
             });
