@@ -15,7 +15,8 @@ namespace Gatewright.Game
         void BuyManager(int index);
         void BuyDefense(int kind);
         int ExpectedPrestigeGain();
-        void DoPrestige();
+        /// <summary>Ära Reset. Gewinn an Siegeln, oder minus 1 wenn kein Reset erfolgt ist. Zeigt kein eigenes Banner.</summary>
+        int DoPrestige();
     }
 
     /// <summary>

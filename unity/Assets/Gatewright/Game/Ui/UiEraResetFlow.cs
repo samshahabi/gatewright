@@ -6,8 +6,8 @@ namespace Gatewright.Game
     /// <summary>
     /// Ära Reset fuer Spieler: Bestaetigungsdialog, dann Vollbild Karte "Ära N beginnt".
     /// Ablauf und Zeitplan aus EraResetFlow, Texte aus EraResetConfirmModel, Layout aus EraResetLayout (alles unity frei).
-    /// Der Reset selbst laeuft ueber IUiGameSource.DoPrestige (GameRunner: EraResetAction, speichert direkt danach),
-    /// sobald die Karte voll deckt. Das Dorf wechselt dahinter den Hintergrund (VillageModel liest EraLogic.BackgroundIndex).
+    /// Der Reset selbst laeuft ueber IUiGameSource.DoPrestige (GameRunner.DoEraReset: EraResetAction, speichert direkt danach,
+    /// ohne das alte PrestigeDoneBanner), sobald die Karte voll deckt. Die Karte zeigt den Rueckgabewert. Das Dorf wechselt dahinter den Hintergrund (VillageModel liest EraLogic.BackgroundIndex).
     /// </summary>
     internal sealed class UiEraResetFlow
     {
@@ -204,11 +204,14 @@ namespace Gatewright.Game
             if (!built || !flow.CardVisible) return;
             if (flow.Advance(dt))
             {
-                Gatewright.Core.GameState g = source != null ? source.State : null;
-                int before = g != null ? g.NPrest : -1;
-                if (source != null) source.DoPrestige();
-                Gatewright.Core.GameState after = source != null ? source.State : null;
-                if (after == null || after.NPrest == before) flow.Abort();
+                // Karte zeigt das tatsaechliche Ergebnis (Rueckgabewert), nicht die Vorschau vom Tippen.
+                int gain = source != null ? source.DoPrestige() : -1;
+                if (flow.ResetResult(gain))
+                {
+                    EraTransitionCardModel c = EraTransitionCardModel.FromResult(source.State, gain);
+                    cTitle.text = c.Title;
+                    cBody.text = c.Body;
+                }
             }
             Apply();
         }

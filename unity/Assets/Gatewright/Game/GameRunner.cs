@@ -255,15 +255,25 @@ namespace Gatewright.Game
             return _g.Gain(ViewModelBuilder.RunDays(_g));
         }
 
+        /// <summary>Alte Oberflaeche (GameView): Reset und danach das PrestigeDoneBanner.</summary>
         public void DoPrestige()
         {
-            // Genau ein Reset, nur mit CanPrestige, Speichern direkt danach (EraResetAction).
+            int gain = DoEraReset();
+            if (gain >= 0) _view.ShowBanner(GameTexts.PrestigeDoneBanner(gain), UiKit.ColPrestige);
+        }
+
+        /// <summary>
+        /// Genau ein Reset, nur mit CanPrestige, Speichern direkt danach (EraResetAction). Gewinn oder minus 1.
+        /// Ohne Banner: die neue Oberflaeche zeigt das Ergebnis auf der Uebergangskarte.
+        /// </summary>
+        public int DoEraReset()
+        {
             int gain = EraResetAction.TryReset(_g, ViewModelBuilder.RunDays(_g), SaveNow);
-            if (gain < 0) return;
+            if (gain < 0) return -1;
             _life.ResetTimer();
             _view.ResetTracking(_g);
-            _view.ShowBanner(GameTexts.PrestigeDoneBanner(gain), UiKit.ColPrestige);
             _dirty = true;
+            return gain;
         }
 
         public void CycleSpeed()

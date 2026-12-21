@@ -157,6 +157,37 @@ namespace Gatewright.Game.Logic.Tests
                 ok(f.Stage == EraFlowStage.Idle, "Abbruch in Idle tut nichts");
             });
 
+            test("Ära Reset Karte: Gewinn aus dem tatsächlichen Ergebnis", () =>
+            {
+                var g = Ready();
+                g.Meta = 10; g.EarnA = 4e8; g.T = 0;
+                var f = new EraResetFlow();
+                var atTap = EraResetConfirmModel.Create(g);
+                ok(f.Open(atTap.CanConfirm) && f.Confirm(atTap.CanConfirm), "bestätigt");
+                var preview = EraTransitionCardModel.From(atTap);
+                // Während der Karte läuft das Spiel weiter: der echte Gewinn ist höher als beim Tippen.
+                g.EarnA = 9e8;
+                ok(f.Advance(EraResetFlow.CoverInSeconds + 0.01f), "Reset fällig");
+                int gain = EraResetAction.TryReset(g, ViewModelBuilder.RunDays(g), null);
+                ok(gain > atTap.Gain, "echter Gewinn " + gain + " größer als beim Tippen " + atTap.Gain);
+                ok(f.ResetResult(gain) && f.CardVisible, "Karte bleibt");
+                var card = EraTransitionCardModel.FromResult(g, gain);
+                ok(card.Title == "Ära 2 beginnt", card.Title);
+                ok(card.Body == GameTexts.EraCardBody(gain, g.Gm()) && card.Body.StartsWith("+" + gain + " Siegel"), card.Body);
+                ok(card.Body != preview.Body, "nicht die Vorschau vom Tippen");
+                ok(NoDash(card.Title), "Titel ohne Striche");
+                ok(EraLogic.EraNumber(g) == 2, "Zustand danach Ära 2");
+            });
+
+            test("Ära Reset Karte: kein Reset blendet aus", () =>
+            {
+                var f = new EraResetFlow();
+                f.Open(true); f.Confirm(true);
+                ok(f.Advance(EraResetFlow.CoverInSeconds + 0.01f), "Reset fällig");
+                ok(!f.ResetResult(-1) && f.Stage == EraFlowStage.Reveal, "minus 1: ausblenden");
+                ok(EraTransitionCardModel.FromResult(null, 5).Title == "" && EraTransitionCardModel.FromResult(Ready(), -1).Body == "", "leer ohne Ergebnis");
+            });
+
             test("Ära Reset Ablauf: zweiter Durchlauf meldet wieder einen Reset", () =>
             {
                 var f = new EraResetFlow();

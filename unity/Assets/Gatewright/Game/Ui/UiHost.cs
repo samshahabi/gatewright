@@ -11,7 +11,7 @@ namespace Gatewright.Game
         public void BuyManager(int index) { GameRunner r = GameRunner.Instance; if (r != null) r.BuyManager(index); }
         public void BuyDefense(int kind) { GameRunner r = GameRunner.Instance; if (r != null) r.BuyDefense(kind); }
         public int ExpectedPrestigeGain() { GameRunner r = GameRunner.Instance; return r == null ? 0 : r.ExpectedPrestigeGain(); }
-        public void DoPrestige() { GameRunner r = GameRunner.Instance; if (r != null) r.DoPrestige(); }
+        public int DoPrestige() { GameRunner r = GameRunner.Instance; return r != null ? r.DoEraReset() : -1; }
     }
 
     /// <summary>

@@ -55,7 +55,10 @@ namespace Gatewright.Game
         }
     }
 
-    /// <summary>Text der Vollbild Karte "Ära N beginnt". Wird vor dem Reset aus dem Dialog Modell festgehalten.</summary>
+    /// <summary>
+    /// Text der Vollbild Karte "Ära N beginnt". From() ist nur die Vorschau beim Tippen, die Karte zeigt nach dem Reset
+    /// FromResult() mit dem tatsaechlichen Gewinn (Rueckgabewert des Resets) und dem Zustand danach.
+    /// </summary>
     public sealed class EraTransitionCardModel
     {
         public string Title;
@@ -67,6 +70,16 @@ namespace Gatewright.Game
             if (c == null) { m.Title = ""; m.Body = ""; return m; }
             m.Title = GameTexts.EraCardTitle(c.NextEra);
             m.Body = GameTexts.EraCardBody(c.Gain, c.BonusAfter);
+            return m;
+        }
+
+        /// <summary>Karte aus dem echten Ergebnis: Gewinn aus dem Rueckgabewert des Resets, Ära und Bonus aus dem Zustand danach.</summary>
+        public static EraTransitionCardModel FromResult(GameState after, int actualGain)
+        {
+            var m = new EraTransitionCardModel();
+            if (after == null || actualGain < 0) { m.Title = ""; m.Body = ""; return m; }
+            m.Title = GameTexts.EraCardTitle(EraLogic.EraNumber(after));
+            m.Body = GameTexts.EraCardBody(actualGain, after.Gm());
             return m;
         }
     }
@@ -164,6 +177,17 @@ namespace Gatewright.Game
                 else stage = EraFlowStage.Idle;
             }
             return fire;
+        }
+
+        /// <summary>
+        /// Ergebnis des Resets nach Advance true: Gewinn oder minus 1 (kein Reset). Ohne Reset blendet die Karte sofort aus.
+        /// true, wenn der Reset erfolgt ist und die Karte das Ergebnis zeigen soll.
+        /// </summary>
+        public bool ResetResult(int gain)
+        {
+            if (gain >= 0) return CardVisible;
+            Abort();
+            return false;
         }
 
         /// <summary>Reset ist doch nicht erfolgt: Karte sofort ausblenden.</summary>
