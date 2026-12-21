@@ -157,13 +157,14 @@ namespace Gatewright.Core.Tests
 
             test("Persistenz: Verzeichnis fehlt wird angelegt", () =>
             {
-                string d = Path.Combine(NewDir(), "a", "b");
+                string root = NewDir();
+                string d = Path.Combine(root, "a", "b");
                 try
                 {
                     assertTrue(SaveService.Save(d, Prepared(), T0), "Save true");
                     assertTrue(File.Exists(Path.Combine(d, "save.json")), "Datei da");
                 }
-                finally { Cleanup(Path.GetDirectoryName(Path.GetDirectoryName(d))); }
+                finally { Cleanup(root); }
             });
 
             test("Persistenz: IO Fehler gibt false, ungueltiges Argument wirft", () => WithDir(d =>

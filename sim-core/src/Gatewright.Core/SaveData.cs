@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -135,7 +136,7 @@ namespace Gatewright.Core
                 while (true)
                 {
                     Ws(); string k = Str(); Expect(':');
-                    object v = Value(); if (v != null) r[k] = v;
+                    object? v = Value(); if (v != null) r[k] = v;
                     Ws();
                     if (pos >= s.Length) throw Err("Ende unerwartet");
                     if (s[pos] == ',') { pos++; continue; }
@@ -171,7 +172,7 @@ namespace Gatewright.Core
                 throw Err("Text nicht beendet");
             }
 
-            object Value()
+            object? Value()
             {
                 Ws(); if (pos >= s.Length) throw Err("Wert erwartet");
                 char c = s[pos];
@@ -181,7 +182,7 @@ namespace Gatewright.Core
                     if (pos < s.Length && s[pos] == ']') { pos++; return l; }
                     while (true)
                     {
-                        object v = Scalar(); if (v == null) throw Err("null im Array nicht erlaubt"); l.Add(v); Ws();
+                        object? v = Scalar(); if (v == null) throw Err("null im Array nicht erlaubt"); l.Add(v); Ws();
                         if (pos >= s.Length) throw Err("Ende unerwartet");
                         if (s[pos] == ',') { pos++; continue; }
                         if (s[pos] == ']') { pos++; return l; }
@@ -191,7 +192,7 @@ namespace Gatewright.Core
                 return Scalar();
             }
 
-            object Scalar()
+            object? Scalar()
             {
                 Ws(); if (pos >= s.Length) throw Err("Wert erwartet");
                 if (Lit("true")) return true;
