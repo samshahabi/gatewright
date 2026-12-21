@@ -255,6 +255,13 @@ namespace Gatewright.Game
         public DangerBand DangerBand;
         public string DangerText;
 
+        /// <summary>Gefahr der naechsten Welle inklusive Vorschaden der Mauer (Kern: DangerNextWaveWithDamage).</summary>
+        public double LoadValue;
+        /// <summary>Gefahr mit Vorschaden ab 1,0: die beschaedigte Mauer haelt die naechste Welle voraussichtlich nicht.</summary>
+        public bool LoadFalls;
+        public DangerBand LoadBand;
+        public string LoadText;
+
         public int Falls;
         public int FallsInRow;
         public int RetreatAfter;
@@ -276,6 +283,7 @@ namespace Gatewright.Game
                 m.HpText = GameTexts.WallHpValue(0, 0);
                 m.WaveText = "";
                 m.DangerText = GameTexts.WallDangerValue(0);
+                m.LoadText = GameTexts.WallLoadValue(0);
                 m.FallsText = GameTexts.WallFalls(0, 0, 0);
                 m.RetreatText = "";
                 m.Rows = new WallDefenseRow[0];
@@ -287,7 +295,11 @@ namespace Gatewright.Game
             m.DangerBand = DangerLogic.Band(m.DangerValue);
             m.DangerText = GameTexts.WallDangerValue(m.DangerValue);
             m.HpNow = g.WallHpCurrent();
-            m.HpAfterWave = Math.Max(0.0, m.HpNow - m.HpMax * m.DangerFill);
+            m.HpAfterWave = g.WallHpAfterNextWave();
+            m.LoadValue = g.DangerNextWaveWithDamage();
+            m.LoadFalls = m.LoadValue >= 1.0;
+            m.LoadBand = m.LoadFalls ? DangerBand.High : DangerLogic.Band(m.LoadValue);
+            m.LoadText = GameTexts.WallLoadValue(m.LoadValue);
             m.HpFill = m.HpMax > 0 ? (float)Math.Min(1.0, Math.Max(0.0, m.HpNow / m.HpMax)) : 0f;
             m.HpText = GameTexts.WallHpValue(m.HpNow, m.HpMax);
 

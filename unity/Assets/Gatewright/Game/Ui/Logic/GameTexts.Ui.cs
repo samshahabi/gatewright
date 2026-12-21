@@ -58,6 +58,14 @@ namespace Gatewright.Game
             return NumberFormat.Percent(danger) + (danger >= 1.0 ? ", Mauer fällt" : "");
         }
 
+        /// <summary>Zusaetzliche Zeile im Mauer Tab: Gefahr der naechsten Welle mit Vorschaden, ab 100 Prozent klare Warnung.</summary>
+        public static string WallLoadValue(double load)
+        {
+            return "Mit Vorschaden " + NumberFormat.Percent(load) + (load >= 1.0 ? ", " + WallLoadFallsWarning : "");
+        }
+
+        public const string WallLoadFallsWarning = "Mauer fällt in der nächsten Welle";
+
         public static string WallDangerAfter(double danger)
         {
             return "Gefahr danach " + NumberFormat.Percent(danger);

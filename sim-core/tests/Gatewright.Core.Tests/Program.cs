@@ -324,6 +324,18 @@ Test("Mauer HP: Save Roundtrip, altes Save ohne Feld = volle HP", () =>
     var neg = SaveData.Load("{\"WallDmg\":-5,\"PlayerMode\":true}", new GatewrightParams(), EraParams.B); True(neg.WallDmg == 0, "negativ begrenzt");
     var e = Wp(); e.WallDmg = 10; e.EndRun(1); True(e.WallDmg == 0, "neuer Lauf voll");
 });
+Test("Mauer HP: Prognose nach der Welle und Gefahr mit Vorschaden", () =>
+{
+    var g = Wp(); Mid(g); double max = g.WallHp(), d = g.DangerNextWave();
+    Near(max * (1 - Math.Min(1, d)), g.WallHpAfterNextWave(), 1e-9, "frisch"); Near(d, g.DangerNextWaveWithDamage(), 0, "ohne Vorschaden gleich");
+    g.WallDmg = 0.3 * max;
+    Near(Math.Max(0, 0.7 * max - d * max), g.WallHpAfterNextWave(), 1e-9, "mit Vorschaden"); Near(d + 0.3, g.DangerNextWaveWithDamage(), 1e-12, "Gefahr plus Vorschaden");
+    g.WallDmg = max; True(g.WallHpAfterNextWave() == 0 && g.DangerNextWaveWithDamage() >= 1, "nie negativ, faellt");
+    var r = Wp(0); r.WallDmg = 50; True(r.DangerNextWaveWithDamage() == r.DangerNextWave() && r.WallHpAfterNextWave() == Math.Max(0, r.WallHp() * (1 - r.DangerNextWave())), "Modus 0 ignoriert Schaden");
+    // Prognose stimmt mit dem echten Ausgang ueberein, wenn die Varianz 1,0 ist
+    var q = Wp(); q.P.VarW = new[] { 1.0 }; Mid(q); q.WallDmg = 0.2 * q.WallHp(); double after = q.WallHpAfterNextWave(); bool falls = q.DangerNextWaveWithDamage() >= 1;
+    True(q.ResolveWave() == !falls, "Fall Prognose"); if (!falls) Near(after, q.WallHpCurrent(), 1e-9, "HP wie Prognose");
+});
 Test("Mauer HP Balance: Bot mit laufenden HP (Modus 2) erfuellt 8/8 Ziele, Set B", () =>
 {
     var p = new GatewrightParams { WallHpMode = 2 };

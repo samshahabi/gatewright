@@ -508,7 +508,8 @@ namespace Gatewright.Game.Logic.Tests
                 ok(m.Title == "Mauer" && m.HpLabel == GameTexts.WallHpLabel && m.DangerLabel == GameTexts.WallDangerLabel, "Titel und Labels");
                 ok(m.DangerValue == g.DangerNextWave(), "Gefahr wie Kern");
                 ok(m.DangerBand == DangerLogic.Band(m.DangerValue) && m.DangerFill == DangerLogic.Fill(m.DangerValue), "Band und Fuellung");
-                ok(Math.Abs(m.HpAfterWave - m.HpMax * (1.0 - m.DangerFill)) < 1e-9, "HP nach Welle");
+                // Prognose kommt aus dem Kern (double), DangerFill ist float gerundet: daher mit der Gefahr selbst vergleichen.
+                ok(Math.Abs(m.HpAfterWave - m.HpMax * (1.0 - Math.Min(1.0, m.DangerValue))) < 1e-9, "HP nach Welle");
                 ok(m.HpFill >= 0f && m.HpFill <= 1f, "HP Fuellung 0..1");
                 ok(m.WaveText == "Welle 1" && !m.IsBoss, "Welle " + m.WaveText);
                 ok(m.Rows.Length == 3, "drei Zeilen");
@@ -603,7 +604,7 @@ namespace Gatewright.Game.Logic.Tests
                 ok(m.HpNow == 90.0 && m.HpNow == g.WallHpCurrent(), "HP jetzt " + m.HpNow);
                 ok(m.HpText == "90 von 150", "Text " + m.HpText);
                 ok(Near(m.HpFill, 0.6f, 1e-6f), "Fuellung " + m.HpFill);
-                ok(Math.Abs(m.HpAfterWave - Math.Max(0.0, 90.0 - 150.0 * m.DangerFill)) < 1e-9, "Prognose von aktuellen HP");
+                ok(Math.Abs(m.HpAfterWave - Math.Max(0.0, 90.0 - 150.0 * m.DangerValue)) < 1e-9, "Prognose von aktuellen HP");
                 g.WallDmg = 1e9;
                 m = WallPageModel.Create(g);
                 ok(m.HpNow == 0.0 && m.HpFill == 0f && m.HpAfterWave == 0.0, "nie negativ");
@@ -612,6 +613,30 @@ namespace Gatewright.Game.Logic.Tests
                 // Referenz Modus: keine laufenden HP, immer voll
                 var r = NewState(); r.P = new GatewrightParams { WallHpMode = 0 }; r.WallDmg = 60;
                 ok(WallPageModel.Create(r).HpNow == 150.0, "Modus 0 voll");
+            });
+            test("UI Modell: Mauer Tab Gefahr mit Vorschaden", () =>
+            {
+                var g = NewState();
+                var m = WallPageModel.Create(g);
+                ok(m.LoadValue == m.DangerValue && m.LoadValue == g.DangerNextWaveWithDamage(), "ohne Vorschaden gleich");
+                ok(m.HpAfterWave == g.WallHpAfterNextWave(), "Prognose aus dem Kern");
+                ok(m.LoadText == "Mit Vorschaden " + NumberFormat.Percent(m.LoadValue) && !m.LoadFalls, "Text " + m.LoadText);
+                g.WallDmg = 0.5 * g.WallHp();
+                m = WallPageModel.Create(g);
+                ok(Math.Abs(m.LoadValue - (m.DangerValue + 0.5)) < 1e-12, "Vorschaden addiert " + m.LoadValue);
+                ok(m.DangerText == GameTexts.WallDangerValue(m.DangerValue), "bestehende Zeile nur Wellenstaerke");
+                ok(m.LoadBand == DangerLogic.Band(m.LoadValue) || m.LoadFalls, "Band");
+                g.WallDmg = g.WallHp();
+                m = WallPageModel.Create(g);
+                ok(m.LoadFalls && m.LoadBand == DangerBand.High, "faellt: rot");
+                ok(m.LoadText.EndsWith(", Mauer fällt in der nächsten Welle"), "Warnung " + m.LoadText);
+                ok(!m.DangerText.EndsWith(", Mauer fällt") || m.DangerValue >= 1.0, "Wellenzeile warnt nur bei eigener Gefahr");
+                ok(GameTexts.WallLoadValue(1.0) == "Mit Vorschaden 100%, Mauer fällt in der nächsten Welle", "Text bei 100 " + GameTexts.WallLoadValue(1.0));
+                // Grenze: knapp unter 1 rot oder orange, aber keine Fall Warnung
+                var b = NewState(); b.Lt = 60; b.WallDmg = 0.99 * b.WallHp();
+                var bm = WallPageModel.Create(b);
+                ok(!bm.LoadFalls && bm.LoadBand == DangerBand.High && !bm.LoadText.Contains("fällt"), "99 Prozent " + bm.LoadText);
+                ok(WallPageModel.Create(null).LoadText == GameTexts.WallLoadValue(0), "null sicher");
             });
             test("HUD: Mauer HP zeigt aktuell von maximal", () =>
             {
@@ -718,7 +743,7 @@ namespace Gatewright.Game.Logic.Tests
                     GameTexts.ShopStatusPlaceholder, GameTexts.ShopButtonSoon, GameTexts.ShopRulesText,
                     GameTexts.WallHpValue(120, 150), GameTexts.WallDangerValue(1.2), GameTexts.WallDangerAfter(0.4), GameTexts.WallWave(10, true),
                     GameTexts.WallEffectHp(150, 169.5), GameTexts.WallEffectDps(6, 6.78), GameTexts.WallFalls(4, 1, 3),
-                    GameTexts.WallRetreatRule(3, 3), GameTexts.WallRetreatWarning(3) };
+                    GameTexts.WallRetreatRule(3, 3), GameTexts.WallRetreatWarning(3), GameTexts.WallLoadValue(0.4), GameTexts.WallLoadValue(1.3) };
                 foreach (var s in all) ok(NoDash(s), "Strich in: " + s);
             });
             test("UI Modell: Shell enthaelt Mauer und Shop", () =>

@@ -335,6 +335,8 @@ namespace Gatewright.Game
         public const float WallPageNeededH = 1330f;
         public const float WallRowH = 190f;
         public const float WallRowGap = 20f;
+        /// <summary>Gefahr Karte: Label, Wert, Balken, Gefahr mit Vorschaden, Mauerfaelle, Rueckzug.</summary>
+        public const float WallDangerCardH = 330f;
 
         /// <summary>Aufbau des Mauer Tabs, relativ zur Seite (0,0 = links oben). Drei Zeilen: Mauer, Tuerme, Garde.</summary>
         public static UiWallRects WallPage(float pageW)
@@ -344,11 +346,11 @@ namespace Gatewright.Game
             var r = new UiWallRects();
             r.Title = new UiRect(m, 40f, inner, 100f);
             r.HpCard = new UiRect(m, 160f, inner, 190f);
-            r.DangerCard = new UiRect(m, 370f, inner, 300f);
+            r.DangerCard = new UiRect(m, 370f, inner, WallDangerCardH);
             r.Rows = new UiRect[3];
             for (int i = 0; i < r.Rows.Length; i++)
             {
-                r.Rows[i] = new UiRect(m, 690f + i * (WallRowH + WallRowGap), inner, WallRowH);
+                r.Rows[i] = new UiRect(m, 370f + WallDangerCardH + 20f + i * (WallRowH + WallRowGap), inner, WallRowH);
             }
             return r;
         }

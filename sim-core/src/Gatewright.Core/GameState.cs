@@ -187,6 +187,11 @@ namespace Gatewright.Core
         /// <summary>Maximale Mauer HP (Stufe). Laufende HP: WallHpCurrent().</summary>
         public double WallHpNow() => WallHp();
         public double DangerNextWave() => Danger(Wave, Row, 1.0);
+        /// <summary>Gefahr der naechsten Welle inklusive Vorschaden: DangerNextWave() + WallDmg / Max HP (ohne laufende HP = DangerNextWave()).
+        /// Ab 1,0 faellt die Mauer in der naechsten Welle (ohne Varianz, nur Anzeige).</summary>
+        public double DangerNextWaveWithDamage() => DangerNextWave() + (WallHpRunning() ? WallDmg / WallHp() : 0.0);
+        /// <summary>Prognose: aktuelle HP minus erwarteter Schaden der naechsten Welle (ohne Varianz), mindestens 0. Nur Anzeige.</summary>
+        public double WallHpAfterNextWave() => Math.Max(0.0, WallHpCurrent() - DangerNextWave() * WallHp());
         public double IncomePerSecond() => Income();
 
         /// <summary>Player mode offline: only automatic defense, no businesses, no managers.</summary>

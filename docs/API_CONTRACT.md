@@ -32,6 +32,17 @@ public enum DefenseKind { Wall = 0, Turret = 1, Guard = 2 }   // Anzeige: Mauer,
 ```
 Regeln `PlayerMode == true`: `Tick()` ruft `Spend()` NICHT auf. `Offline()` kauft nur Verteidigung automatisch (kein Betriebskauf, keine Manager), damit die Mauer offline nicht fällt. Alles andere gleich. `Spend()` bleibt im Bot Modus unverändert.
 
+### Laufende Mauer HP (eigene Mechanik, nicht im Referenzmodell `wall_sim_v2b.py`)
+```csharp
+public double WallDmg;                       // fehlende Mauer HP, 0 = voll. Gespeichert in SaveData (Feld fehlt = 0, negativ wird 0)
+public bool WallHpRunning();                 // P.WallHpMode == 2 || (P.WallHpMode == 1 && PlayerMode)
+public double WallHpCurrent();               // max(0, WallHp() - WallDmg), ohne laufende HP = WallHp()
+public double DangerNextWaveWithDamage();    // DangerNextWave() + WallDmg / WallHp(), ab 1,0 fällt die Mauer in der nächsten Welle (Anzeige)
+public double WallHpAfterNextWave();         // max(0, WallHpCurrent() - DangerNextWave() * WallHp()), Anzeige
+```
+Parameter in `GatewrightParams`: `WallHpMode = 1` (0 aus wie Referenz, 1 nur Spielermodus, 2 immer, nur für Balance Prüftests), `WallRegenPerSec = 0.01` (Anteil der Max HP je Sekunde, voll nach 100 s).
+Regeln: Eine Welle addiert `d * WallHp()` zu `WallDmg`; ist `d + WallDmg / WallHp() >= 1`, fällt die Mauer mit der bestehenden Fall Regel, danach `WallDmg = 0`. Mauer Ausbau lässt `WallDmg` gleich (aktuelle HP steigen um die Differenz). Offline nie Schaden, Regeneration über die echte Abwesenheit. `Reset()` setzt `WallDmg = 0`. Der Bot Modus (alle Referenztests) nutzt die Mechanik nicht.
+
 `SaveData` (Agent A, Signaturen bleiben): `string SaveData.Save(GameState g)`, `GameState SaveData.Load(string json, GatewrightParams p, EraParams e)`. Kein `System.Text.Json` mehr (handgeschriebener Leser und Schreiber), gleiches Roundtrip Verhalten, das Feld `PlayerMode` wird mitgespeichert.
 
 ## Vom Speichern gelieferte API (Agent C), Namespace `Gatewright.Core.Persistence`

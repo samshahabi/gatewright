@@ -106,7 +106,7 @@ namespace Gatewright.Game
         UiSkinButton eraButton;
 
         // Mauer Seite
-        Text wallTitle, wallHpLabel, wallHpValue, wallDangerLabel, wallDangerValue, wallWave, wallFalls, wallRetreat;
+        Text wallTitle, wallHpLabel, wallHpValue, wallDangerLabel, wallDangerValue, wallLoad, wallWave, wallFalls, wallRetreat;
         RectTransform wallHpCard, wallDangerCard;
         BarView wallHpBar, wallDangerBar;
         readonly List<WallRowView> wallRows = new List<WallRowView>();
@@ -450,6 +450,7 @@ namespace Gatewright.Game
             wallWave = UiText.Make("Wave", wallDangerCard, "", 34, UiPalette.Muted, TextAnchor.UpperRight, true, true);
             wallDangerValue = UiText.Make("Value", wallDangerCard, "", 56, UiPalette.Text, TextAnchor.MiddleLeft, true, true);
             wallDangerBar = BuildBar("DangerBar", wallDangerCard);
+            wallLoad = UiText.Make("Load", wallDangerCard, "", 34, UiPalette.Text, TextAnchor.MiddleLeft, true, true);
             wallFalls = UiText.Make("Falls", wallDangerCard, "", 34, UiPalette.Text, TextAnchor.MiddleLeft, false, true);
             wallRetreat = UiText.Make("Retreat", wallDangerCard, "", 32, UiPalette.Muted, TextAnchor.MiddleLeft, false, true);
 
@@ -699,8 +700,9 @@ namespace Gatewright.Game
             Place(wallWave.rectTransform, new UiRect(32f + dw * 0.65f, 20f, dw * 0.35f, 44f));
             Place(wallDangerValue.rectTransform, new UiRect(32f, 66f, dw, 64f));
             PlaceBar(wallDangerBar, new UiRect(32f, 140f, dw, 28f));
-            Place(wallFalls.rectTransform, new UiRect(32f, 184f, dw, 46f));
-            Place(wallRetreat.rectTransform, new UiRect(32f, 234f, dw, 46f));
+            Place(wallLoad.rectTransform, new UiRect(32f, 178f, dw, 44f));
+            Place(wallFalls.rectTransform, new UiRect(32f, 226f, dw, 44f));
+            Place(wallRetreat.rectTransform, new UiRect(32f, 272f, dw, 44f));
 
             for (int i = 0; i < wallRows.Count && i < w.Rows.Length; i++)
             {
@@ -873,6 +875,8 @@ namespace Gatewright.Game
             SetText(wallDangerValue, w.DangerText);
             wallDangerValue.color = UiSprites.ToColor(UiPalette.DangerColor(w.DangerBand));
             SetBar(wallDangerBar, w.DangerFill, UiPalette.DangerColor(w.DangerBand));
+            SetText(wallLoad, w.LoadText);
+            wallLoad.color = UiSprites.ToColor(UiPalette.DangerColor(w.LoadBand));
             SetText(wallFalls, w.FallsText);
             SetText(wallRetreat, w.RetreatText);
             wallRetreat.color = UiSprites.ToColor(w.RetreatWarning ? UiPalette.DangerMedium : UiPalette.Muted);
