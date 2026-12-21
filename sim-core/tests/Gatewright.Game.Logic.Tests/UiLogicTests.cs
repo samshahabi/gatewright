@@ -497,6 +497,208 @@ namespace Gatewright.Game.Logic.Tests
                 var nul = EraPageModel.Create(null);
                 ok(!nul.ButtonEnabled && nul.ButtonText == "Ära 2 beginnen", "null sicher");
             });
+
+            // ---------------------------------------------------------------- Mauer Tab
+            test("UI Modell: Mauer Tab Grundwerte aus dem Kern", () =>
+            {
+                var g = NewState();
+                var m = WallPageModel.Create(g);
+                // Referenz wall_sim_v2b.py: wallhp = 150 * 1.13 ** lw, dps = 6 * 1.13 ** lt * (1 + 0.02 * lg)
+                ok(m.HpMax == 150.0, "HP max Stufe 0: " + m.HpMax);
+                ok(m.Title == "Mauer" && m.HpLabel == GameTexts.WallHpLabel && m.DangerLabel == GameTexts.WallDangerLabel, "Titel und Labels");
+                ok(m.DangerValue == g.DangerNextWave(), "Gefahr wie Kern");
+                ok(m.DangerBand == DangerLogic.Band(m.DangerValue) && m.DangerFill == DangerLogic.Fill(m.DangerValue), "Band und Fuellung");
+                ok(Math.Abs(m.HpAfterWave - m.HpMax * (1.0 - m.DangerFill)) < 1e-9, "HP nach Welle");
+                ok(m.HpFill >= 0f && m.HpFill <= 1f, "HP Fuellung 0..1");
+                ok(m.WaveText == "Welle 1" && !m.IsBoss, "Welle " + m.WaveText);
+                ok(m.Rows.Length == 3, "drei Zeilen");
+                ok(m.Rows[0].Name == "Mauer" && m.Rows[1].Name == "Türme" && m.Rows[2].Name == "Garde", "Namen");
+                ok(m.Rows[0].Kind == DefenseKind.Wall && m.Rows[1].Kind == DefenseKind.Turret && m.Rows[2].Kind == DefenseKind.Guard, "Arten");
+                for (int k = 0; k < 3; k++)
+                {
+                    ok(m.Rows[k].Cost == g.CostDefense((DefenseKind)k), "Kosten wie Kern " + k);
+                    ok(m.Rows[k].PriceText == NumberFormat.Format(g.CostDefense((DefenseKind)k)), "Preis Text " + k);
+                    ok(m.Rows[k].LevelText == "Stufe 0" && m.Rows[k].Level == 0, "Stufe 0 " + k);
+                }
+                // Referenz: cd(0) = 30 * 40 = 1200
+                ok(m.Rows[0].Cost == 1200.0, "Mauer kostet 1200: " + m.Rows[0].Cost);
+            });
+            test("UI Modell: Mauer Tab Ausbau Effekt stimmt mit dem Kauf ueberein", () =>
+            {
+                for (int k = 0; k < 3; k++)
+                {
+                    foreach (int lvl in new[] { 0, 3, 12 })
+                    {
+                        var g = NewState();
+                        g.Wave = 14; g.Lw = lvl; g.Lt = lvl; g.Lg = lvl; g.Gold = 1e300;
+                        var row = WallPageModel.Create(g).Rows[k];
+                        double hp0 = g.WallHpNow(), dps0 = g.Dps(), lw = g.Lw, lt = g.Lt, lg = g.Lg, gold = g.Gold;
+                        // Modell aendert den Zustand nicht
+                        ok(g.Lw == lw && g.Lt == lt && g.Lg == lg && g.Gold == gold, "Zustand unveraendert");
+                        ok(g.TryBuyDefense((DefenseKind)k), "Kauf geht");
+                        ok(Math.Abs(row.DangerAfter - g.DangerNextWave()) <= 1e-12, "Gefahr danach k=" + k + " l=" + lvl);
+                        if (k == 0) ok(row.EffectText == GameTexts.WallEffectHp(hp0, g.WallHpNow()), "HP Effekt " + row.EffectText);
+                        if (k == 1) ok(row.EffectText == GameTexts.WallEffectDps(dps0, g.Dps()), "DPS Effekt " + row.EffectText);
+                        if (k == 2) ok(row.EffectText == GameTexts.WallEffectGuard, "Garde Effekt");
+                    }
+                }
+                var r = NewState();
+                r.Lw = 1;
+                ok(Math.Abs(WallPageModel.Create(r).HpMax - 150.0 * 1.13) < 1e-9, "HP Stufe 1 = 169,5");
+                ok(WallPageModel.Create(r).Rows[0].EffectText == "Lebenspunkte 169,5 > 191,53", "Effekt Text " + WallPageModel.Create(r).Rows[0].EffectText);
+            });
+            test("UI Modell: Mauer Tab kaufbar", () =>
+            {
+                var g = NewState();
+                g.Gold = 0;
+                var m = WallPageModel.Create(g);
+                for (int k = 0; k < 3; k++) ok(!m.Rows[k].Affordable && m.Rows[k].RestVisual == ButtonVisual.Disabled, "nicht leistbar " + k);
+                g.Gold = g.CostDefense(DefenseKind.Turret);
+                m = WallPageModel.Create(g);
+                ok(m.Rows[0].Affordable && m.Rows[1].Affordable && !m.Rows[2].Affordable, "Mauer und Tuerme leistbar, Garde nicht");
+                ok(m.Rows[1].RestVisual == ButtonVisual.Normal, "Normal");
+                g.Gold = g.CostDefense(DefenseKind.Turret) - 0.01;
+                ok(!WallPageModel.Create(g).Rows[1].Affordable, "knapp daneben");
+            });
+            test("UI Modell: Mauer Tab Mauerfaelle und Rueckzug", () =>
+            {
+                var g = NewState();
+                var m = WallPageModel.Create(g);
+                ok(m.RetreatAfter == 3 && m.FallsInRow == 0 && !m.RetreatWarning, "Start");
+                ok(m.FallsText == "Mauerfälle 0, in Folge 0 von 3", "Text " + m.FallsText);
+                ok(m.RetreatText == "Nach 3 Mauerfällen in Folge geht es 3 Wellen zurück.", "Regel " + m.RetreatText);
+                g.Falls = 7; g.Row = 2;
+                m = WallPageModel.Create(g);
+                ok(m.Falls == 7 && m.FallsInRow == 2 && m.RetreatWarning, "Warnung bei 2 von 3");
+                ok(m.RetreatText == "Achtung: Noch ein Mauerfall, dann geht es 3 Wellen zurück.", "Warnung " + m.RetreatText);
+                // Rueckzug im Kern: dritte Niederlage setzt Row zurueck, Modell folgt
+                var f = NewState();
+                f.Wave = 40; f.Row = 2;
+                f.ResolveWave();
+                var after = WallPageModel.Create(f);
+                ok(f.Row == 0 && after.FallsInRow == 0 && !after.RetreatWarning, "nach Rueckzug zurueckgesetzt");
+                ok(f.Wave == 37 && after.WaveText == "Welle 38", "drei Wellen zurueck " + after.WaveText);
+            });
+            test("UI Modell: Mauer Tab Gefahr und Boss", () =>
+            {
+                var g = NewState();
+                g.Wave = 9;
+                var m = WallPageModel.Create(g);
+                ok(m.IsBoss && m.WaveText == "Welle 10, Boss", "Boss " + m.WaveText);
+                ok(m.DangerValue >= 1.0 && m.DangerText.EndsWith(", Mauer fällt") && m.HpAfterWave == 0.0 && m.HpFill == 0f, "Boss ohne Verteidigung");
+                ok(m.DangerBand == DangerBand.High, "rot");
+                var safe = NewState();
+                safe.Lt = 60;
+                var s = WallPageModel.Create(safe);
+                ok(s.DangerValue == 0.0 && s.HpAfterWave == s.HpMax && s.DangerText == "0%", "sicher " + s.DangerText);
+            });
+            test("UI Modell: Mauer Tab robust bei null", () =>
+            {
+                var n = WallPageModel.Create(null);
+                ok(n.Rows.Length == 0 && n.HpMax == 0 && n.DangerFill == 0f && n.Title == "Mauer", "null sicher");
+                var p = DefenseProbe.NextLevel(NewState(), (DefenseKind)9);
+                ok(p.Lw == 0 && p.Lt == 0 && p.Lg == 0, "ungueltige Art unveraendert");
+            });
+            test("UI Layout: Mauer Seite", () =>
+            {
+                foreach (float w in new[] { 1170f, 1000f, 1400f })
+                {
+                    var e = UiLayoutCalc.WallPage(w);
+                    var page = new UiRect(0f, 0f, w, UiLayoutCalc.WallPageNeededH);
+                    var parts = new System.Collections.Generic.List<UiRect> { e.Title, e.HpCard, e.DangerCard };
+                    parts.AddRange(e.Rows);
+                    ok(e.Rows.Length == 3, "drei Zeilen");
+                    foreach (var p in parts) ok(page.Contains(p), "auf der Seite w=" + w);
+                    for (int a = 0; a < parts.Count; a++)
+                        for (int b = a + 1; b < parts.Count; b++)
+                            ok(!parts[a].Overlaps(parts[b]), "Teile " + a + "/" + b + " w=" + w);
+                    var rr = UiLayoutCalc.WallRow(e.Rows[0].W);
+                    var row = new UiRect(0f, 0f, e.Rows[0].W, UiLayoutCalc.WallRowH);
+                    UiRect[] inner = { rr.Name, rr.Level, rr.Effect, rr.DangerAfter, rr.Button };
+                    foreach (var p in inner) ok(row.Contains(p), "in der Zeile w=" + w);
+                    for (int a = 0; a < inner.Length; a++)
+                        for (int b = a + 1; b < inner.Length; b++)
+                            ok(!inner[a].Overlaps(inner[b]), "Zeile " + a + "/" + b + " w=" + w);
+                    ok(rr.Button.H >= 88f, "Knopf gross genug");
+                }
+                float[][] screens = { new[] { 750f, 1334f }, new[] { 1170f, 2532f }, new[] { 2048f, 2732f } };
+                foreach (var sc in screens)
+                {
+                    float cw, ch; CanvasMath.CanvasSize(sc[0], sc[1], out cw, out ch);
+                    var l = UiLayoutCalc.Compute(cw, ch, 177f, 102f);
+                    ok(l.Page.H >= UiLayoutCalc.WallPageNeededH, "Mauer Seite hoch genug " + sc[0]);
+                    ok(l.Page.H >= UiLayoutCalc.ShopPageNeededH, "Shop Seite hoch genug " + sc[0]);
+                }
+            });
+
+            // ---------------------------------------------------------------- Shop Tab
+            test("UI Modell: Shop Tab nur Platzhalter", () =>
+            {
+                var s = ShopPageModel.Create();
+                ok(s.Title == "Shop" && s.Entries.Length == 2, "zwei Eintraege");
+                ok(s.Entries[0].Id == ShopPageModel.NoAdsId && s.Entries[0].Kind == ShopEntryKind.Iap && s.Entries[0].Title == "Keine Werbung", "Keine Werbung");
+                ok(s.Entries[1].Id == ShopPageModel.OfflineDoubleId && s.Entries[1].Kind == ShopEntryKind.RewardedAd, "Offline Werbung");
+                foreach (var e in s.Entries)
+                {
+                    ok(e.IsPlaceholder && !e.ButtonEnabled, "Platzhalter ohne Kauf " + e.Id);
+                    ok(e.Body.StartsWith("Platzhalter"), "als Platzhalter markiert " + e.Id);
+                    ok(ShopRules.IsAllowed(e), "Regeln eingehalten " + e.Id);
+                    // keine erfundenen Preise: keine Ziffern und keine Waehrung
+                    string all = e.Title + e.Body + e.StatusText + e.ButtonText;
+                    bool digit = false; foreach (char c in all) if (char.IsDigit(c)) digit = true;
+                    ok(!digit && !all.Contains("€") && !all.Contains("$"), "kein Preis " + e.Id);
+                }
+                ok(s.Entries[1].Voluntary && !s.Entries[1].GrantsPremium, "Werbung freiwillig, keine Premium Waehrung");
+                ok(s.NoticeText.StartsWith("Platzhalter"), "Hinweis");
+            });
+            test("UI Modell: Shop Regeln fuer Werbung", () =>
+            {
+                var bad = new ShopEntry { Kind = ShopEntryKind.RewardedAd, Voluntary = true, GrantsPremium = true };
+                ok(!ShopRules.IsAllowed(bad), "Werbung fuer Premium verboten");
+                var forced = new ShopEntry { Kind = ShopEntryKind.RewardedAd, Voluntary = false };
+                ok(!ShopRules.IsAllowed(forced), "Pflicht Werbung verboten");
+                ok(ShopRules.IsAllowed(new ShopEntry { Kind = ShopEntryKind.Iap }), "IAP erlaubt");
+                ok(!ShopRules.IsAllowed(null), "null");
+            });
+            test("UI Layout: Shop Seite", () =>
+            {
+                foreach (float w in new[] { 1170f, 1000f, 1400f })
+                {
+                    var e = UiLayoutCalc.ShopPage(w, 2);
+                    ok(e.Entries.Length == 2, "zwei Karten");
+                    ok(UiLayoutCalc.ShopPage(w, 99).Entries.Length == UiLayoutCalc.ShopMaxEntries && UiLayoutCalc.ShopPage(w, -1).Entries.Length == 0, "begrenzt");
+                    var full = UiLayoutCalc.ShopPage(w, UiLayoutCalc.ShopMaxEntries);
+                    var page = new UiRect(0f, 0f, w, UiLayoutCalc.ShopPageNeededH);
+                    var parts = new System.Collections.Generic.List<UiRect> { full.Title, full.Notice, full.Rules };
+                    parts.AddRange(full.Entries);
+                    foreach (var p in parts) ok(page.Contains(p), "auf der Seite w=" + w);
+                    for (int a = 0; a < parts.Count; a++)
+                        for (int b = a + 1; b < parts.Count; b++)
+                            ok(!parts[a].Overlaps(parts[b]), "Teile " + a + "/" + b + " w=" + w);
+                    var cr = UiLayoutCalc.ShopEntry(e.Entries[0].W);
+                    var card = new UiRect(0f, 0f, e.Entries[0].W, UiLayoutCalc.ShopEntryH);
+                    UiRect[] inner = { cr.Title, cr.Body, cr.Status, cr.Button };
+                    foreach (var p in inner) ok(card.Contains(p), "in der Karte w=" + w);
+                    for (int a = 0; a < inner.Length; a++)
+                        for (int b = a + 1; b < inner.Length; b++)
+                            ok(!inner[a].Overlaps(inner[b]), "Karte " + a + "/" + b + " w=" + w);
+                }
+            });
+            test("UI Texte: Mauer und Shop ohne Striche", () =>
+            {
+                string[] all = { GameTexts.WallHpLabel, GameTexts.WallDangerLabel, GameTexts.WallEffectGuard, GameTexts.ShopNotice,
+                    GameTexts.ShopNoAdsTitle, GameTexts.ShopNoAdsBody, GameTexts.ShopOfflineDoubleTitle, GameTexts.ShopOfflineDoubleBody,
+                    GameTexts.ShopStatusPlaceholder, GameTexts.ShopButtonSoon, GameTexts.ShopRulesText,
+                    GameTexts.WallHpValue(120, 150), GameTexts.WallDangerValue(1.2), GameTexts.WallDangerAfter(0.4), GameTexts.WallWave(10, true),
+                    GameTexts.WallEffectHp(150, 169.5), GameTexts.WallEffectDps(6, 6.78), GameTexts.WallFalls(4, 1, 3),
+                    GameTexts.WallRetreatRule(3, 3), GameTexts.WallRetreatWarning(3) };
+                foreach (var s in all) ok(NoDash(s), "Strich in: " + s);
+            });
+            test("UI Modell: Shell enthaelt Mauer und Shop", () =>
+            {
+                var m = UiModelBuilder.Build(NewState(), 0);
+                ok(m.Wall != null && m.Wall.Rows.Length == 3 && m.Shop != null && m.Shop.Entries.Length == 2, "Seiten da");
+            });
         }
     }
 }

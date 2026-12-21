@@ -163,6 +163,222 @@ namespace Gatewright.Game
         }
     }
 
+    /// <summary>
+    /// Rechnet Werte der Verteidigung fuer eine Stufe mehr, ohne den echten Zustand zu aendern:
+    /// eine Kopie der fuer Mauer und Gefahr noetigen Felder, die Formeln bleiben im Kern.
+    /// </summary>
+    public static class DefenseProbe
+    {
+        public static GameState Copy(GameState g)
+        {
+            var c = new GameState();
+            c.P = g.P; c.E = g.E;
+            c.Lw = g.Lw; c.Lt = g.Lt; c.Lg = g.Lg;
+            c.Wave = g.Wave; c.Row = g.Row; c.NPrest = g.NPrest; c.Meta = g.Meta;
+            return c;
+        }
+
+        /// <summary>Kopie mit einer Stufe mehr fuer die gewaehlte Verteidigung (ungueltige Art: unveraendert).</summary>
+        public static GameState NextLevel(GameState g, DefenseKind k)
+        {
+            var c = Copy(g);
+            if (k == DefenseKind.Wall) c.Lw++;
+            else if (k == DefenseKind.Turret) c.Lt++;
+            else if (k == DefenseKind.Guard) c.Lg++;
+            return c;
+        }
+    }
+
+    /// <summary>Eine Zeile im Mauer Tab: Mauer, Tuerme oder Garde.</summary>
+    public sealed class WallDefenseRow
+    {
+        public DefenseKind Kind;
+        public string Name;
+        public int Level;
+        public string LevelText;
+        public double Cost;
+        public string PriceText;
+        public bool Affordable;
+        public ButtonVisual RestVisual;
+        /// <summary>Eigener Wert jetzt und nach dem Ausbau, zum Beispiel "Lebenspunkte 150 > 170".</summary>
+        public string EffectText;
+        public double DangerAfter;
+        /// <summary>Gefahr der naechsten Welle nach dem Ausbau.</summary>
+        public string DangerAfterText;
+
+        public static WallDefenseRow Create(GameState g, DefenseKind k)
+        {
+            var r = new WallDefenseRow();
+            r.Kind = k;
+            int i = (int)k;
+            r.Name = i >= 0 && i < GameTexts.DefenseNames.Length ? GameTexts.DefenseNames[i] : "";
+            r.Level = k == DefenseKind.Wall ? g.Lw : (k == DefenseKind.Turret ? g.Lt : g.Lg);
+            r.LevelText = GameTexts.LevelText(r.Level);
+            r.Cost = g.CostDefense(k);
+            r.PriceText = NumberFormat.Format(r.Cost);
+            r.Affordable = BuyLogic.CanAfford(g.Gold, r.Cost);
+            r.RestVisual = BuyLogic.Visual(r.Affordable, false);
+            GameState next = DefenseProbe.NextLevel(g, k);
+            if (k == DefenseKind.Wall) r.EffectText = GameTexts.WallEffectHp(g.WallHpNow(), next.WallHpNow());
+            else if (k == DefenseKind.Turret) r.EffectText = GameTexts.WallEffectDps(g.Dps(), next.Dps());
+            else r.EffectText = GameTexts.WallEffectGuard;
+            r.DangerAfter = next.DangerNextWave();
+            r.DangerAfterText = GameTexts.WallDangerAfter(r.DangerAfter);
+            return r;
+        }
+    }
+
+    /// <summary>
+    /// Inhalt des Mauer Tabs. Liest nur den GameState. Der Kern fuehrt keine laufenden Lebenspunkte:
+    /// die Mauer hat in jeder Welle volle Lebenspunkte, die Gefahr ist der erwartete Schaden als Anteil davon.
+    /// Angezeigt wird daher, was nach der naechsten Welle voraussichtlich uebrig bleibt.
+    /// </summary>
+    public sealed class WallPageModel
+    {
+        public const int RowCount = 3;
+
+        public string Title;
+        public string HpLabel;
+        public double HpMax;
+        public double HpAfterWave;
+        public float HpFill;
+        public string HpText;
+
+        public string WaveText;
+        public bool IsBoss;
+        public string DangerLabel;
+        public double DangerValue;
+        public float DangerFill;
+        public DangerBand DangerBand;
+        public string DangerText;
+
+        public int Falls;
+        public int FallsInRow;
+        public int RetreatAfter;
+        public string FallsText;
+        public string RetreatText;
+        /// <summary>Nur noch ein Mauerfall bis zum Rueckzug.</summary>
+        public bool RetreatWarning;
+
+        public WallDefenseRow[] Rows;
+
+        public static WallPageModel Create(GameState g)
+        {
+            var m = new WallPageModel();
+            m.Title = GameTexts.WallPageTitle;
+            m.HpLabel = GameTexts.WallHpLabel;
+            m.DangerLabel = GameTexts.WallDangerLabel;
+            if (g == null)
+            {
+                m.HpText = GameTexts.WallHpValue(0, 0);
+                m.WaveText = "";
+                m.DangerText = GameTexts.WallDangerValue(0);
+                m.FallsText = GameTexts.WallFalls(0, 0, 0);
+                m.RetreatText = "";
+                m.Rows = new WallDefenseRow[0];
+                return m;
+            }
+            m.HpMax = g.WallHpNow();
+            m.DangerValue = g.DangerNextWave();
+            m.DangerFill = DangerLogic.Fill(m.DangerValue);
+            m.DangerBand = DangerLogic.Band(m.DangerValue);
+            m.DangerText = GameTexts.WallDangerValue(m.DangerValue);
+            m.HpAfterWave = m.HpMax * (1.0 - m.DangerFill);
+            m.HpFill = 1f - m.DangerFill;
+            m.HpText = GameTexts.WallHpValue(m.HpAfterWave, m.HpMax);
+
+            m.IsBoss = g.Boss(g.Wave);
+            m.WaveText = GameTexts.WallWave(g.Wave + 1, m.IsBoss);
+
+            m.Falls = g.Falls;
+            m.FallsInRow = g.Row;
+            m.RetreatAfter = g.P.RetreatAfter;
+            m.FallsText = GameTexts.WallFalls(g.Falls, g.Row, g.P.RetreatAfter);
+            m.RetreatWarning = g.P.RetreatAfter > 0 && g.Row == g.P.RetreatAfter - 1;
+            m.RetreatText = m.RetreatWarning
+                ? GameTexts.WallRetreatWarning(g.P.RetreatWaves)
+                : GameTexts.WallRetreatRule(g.P.RetreatAfter, g.P.RetreatWaves);
+
+            m.Rows = new WallDefenseRow[RowCount];
+            for (int i = 0; i < RowCount; i++) m.Rows[i] = WallDefenseRow.Create(g, (DefenseKind)i);
+            return m;
+        }
+    }
+
+    public enum ShopEntryKind { Iap = 0, RewardedAd = 1 }
+
+    /// <summary>Ein Eintrag im Shop. Nur Struktur: kein Preis, kein echter Kauf.</summary>
+    public sealed class ShopEntry
+    {
+        public string Id;
+        public ShopEntryKind Kind;
+        public string Title;
+        public string Body;
+        public string StatusText;
+        public string ButtonText;
+        /// <summary>Platzhalter: immer false, bis Kauf und Werbung angebunden sind.</summary>
+        public bool ButtonEnabled;
+        public bool IsPlaceholder;
+        /// <summary>Werbung ist immer freiwillig.</summary>
+        public bool Voluntary;
+        /// <summary>Gibt Premium Waehrung. Fuer Werbung nie erlaubt.</summary>
+        public bool GrantsPremium;
+    }
+
+    /// <summary>Regeln der Economy fuer Shop Eintraege (siehe CLAUDE.md).</summary>
+    public static class ShopRules
+    {
+        /// <summary>Werbung nur freiwillig und nie fuer Premium Waehrung.</summary>
+        public static bool IsAllowed(ShopEntry e)
+        {
+            if (e == null) return false;
+            if (e.Kind == ShopEntryKind.RewardedAd) return e.Voluntary && !e.GrantsPremium;
+            return true;
+        }
+    }
+
+    /// <summary>Inhalt des Shop Tabs. Reine Platzhalter, keine Preise, keine Kaeufe.</summary>
+    public sealed class ShopPageModel
+    {
+        public const string NoAdsId = "no_ads";
+        public const string OfflineDoubleId = "offline_double_ad";
+
+        public string Title;
+        public string NoticeText;
+        public string RulesText;
+        public ShopEntry[] Entries;
+
+        public static ShopPageModel Create()
+        {
+            var m = new ShopPageModel();
+            m.Title = GameTexts.ShopPageTitle;
+            m.NoticeText = GameTexts.ShopNotice;
+            m.RulesText = GameTexts.ShopRulesText;
+
+            var noAds = new ShopEntry();
+            noAds.Id = NoAdsId;
+            noAds.Kind = ShopEntryKind.Iap;
+            noAds.Title = GameTexts.ShopNoAdsTitle;
+            noAds.Body = GameTexts.ShopNoAdsBody;
+            noAds.StatusText = GameTexts.ShopStatusPlaceholder;
+            noAds.ButtonText = GameTexts.ShopButtonSoon;
+            noAds.IsPlaceholder = true;
+
+            var offline = new ShopEntry();
+            offline.Id = OfflineDoubleId;
+            offline.Kind = ShopEntryKind.RewardedAd;
+            offline.Title = GameTexts.ShopOfflineDoubleTitle;
+            offline.Body = GameTexts.ShopOfflineDoubleBody;
+            offline.StatusText = GameTexts.ShopStatusPlaceholder;
+            offline.ButtonText = GameTexts.ShopButtonSoon;
+            offline.IsPlaceholder = true;
+            offline.Voluntary = true;
+
+            m.Entries = new[] { noAds, offline };
+            return m;
+        }
+    }
+
     /// <summary>Alles, was die neue Oberflaeche pro Aktualisierung anzeigt.</summary>
     public sealed class UiShellModel
     {
@@ -174,6 +390,8 @@ namespace Gatewright.Game
         public string WaveText;
         public UiBuildingRow[] Rows;
         public EraPageModel Era;
+        public WallPageModel Wall;
+        public ShopPageModel Shop;
     }
 
     public static class UiModelBuilder
@@ -193,6 +411,8 @@ namespace Gatewright.Game
                 m.Rows[i] = UiBuildingRow.Create((BuildingId)i, g.Own[i], g.CostBusiness(i), g.Gold);
             }
             m.Era = EraPageModel.Create(g);
+            m.Wall = WallPageModel.Create(g);
+            m.Shop = ShopPageModel.Create();
             return m;
         }
     }

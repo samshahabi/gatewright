@@ -162,6 +162,39 @@ namespace Gatewright.Game
         public UiRect ResetCard;
     }
 
+    public sealed class UiWallRowRects
+    {
+        public UiRect Name;
+        public UiRect Level;
+        public UiRect Effect;
+        public UiRect DangerAfter;
+        public UiRect Button;
+    }
+
+    public sealed class UiWallRects
+    {
+        public UiRect Title;
+        public UiRect HpCard;
+        public UiRect DangerCard;
+        public UiRect[] Rows;
+    }
+
+    public sealed class UiShopRects
+    {
+        public UiRect Title;
+        public UiRect Notice;
+        public UiRect[] Entries;
+        public UiRect Rules;
+    }
+
+    public sealed class UiShopEntryRects
+    {
+        public UiRect Title;
+        public UiRect Body;
+        public UiRect Status;
+        public UiRect Button;
+    }
+
     public sealed class UiLayoutResult
     {
         public float CanvasW, CanvasH;
@@ -295,6 +328,80 @@ namespace Gatewright.Game
             r.Hint = new UiRect(m, 664f, inner, 150f);
             r.KeepCard = new UiRect(m, 850f, inner, 220f);
             r.ResetCard = new UiRect(m, 1090f, inner, 220f);
+            return r;
+        }
+
+        /// <summary>Hoehe, die der Mauer Tab von oben braucht (wie der Aera Tab).</summary>
+        public const float WallPageNeededH = 1330f;
+        public const float WallRowH = 190f;
+        public const float WallRowGap = 20f;
+
+        /// <summary>Aufbau des Mauer Tabs, relativ zur Seite (0,0 = links oben). Drei Zeilen: Mauer, Tuerme, Garde.</summary>
+        public static UiWallRects WallPage(float pageW)
+        {
+            float m = UiMetrics.SheetMargin;
+            float inner = pageW - 2f * m;
+            var r = new UiWallRects();
+            r.Title = new UiRect(m, 40f, inner, 100f);
+            r.HpCard = new UiRect(m, 160f, inner, 190f);
+            r.DangerCard = new UiRect(m, 370f, inner, 300f);
+            r.Rows = new UiRect[3];
+            for (int i = 0; i < r.Rows.Length; i++)
+            {
+                r.Rows[i] = new UiRect(m, 690f + i * (WallRowH + WallRowGap), inner, WallRowH);
+            }
+            return r;
+        }
+
+        /// <summary>Innenaufbau einer Verteidigungszeile, relativ zur Zeile.</summary>
+        public static UiWallRowRects WallRow(float rowW)
+        {
+            const float pad = 28f;
+            float h = WallRowH;
+            var r = new UiWallRowRects();
+            r.Button = new UiRect(rowW - pad - UiMetrics.BuyButtonW, (h - UiMetrics.BuyButtonH) * 0.5f, UiMetrics.BuyButtonW, UiMetrics.BuyButtonH);
+            float tw = r.Button.X - 20f - pad;
+            float nameW = tw * 0.55f;
+            r.Name = new UiRect(pad, 14f, nameW, 60f);
+            r.Level = new UiRect(pad + nameW, 14f, tw - nameW, 60f);
+            r.Effect = new UiRect(pad, 80f, tw, 46f);
+            r.DangerAfter = new UiRect(pad, 130f, tw, 46f);
+            return r;
+        }
+
+        public const float ShopPageNeededH = 1330f;
+        public const int ShopMaxEntries = 3;
+        public const float ShopEntryH = 280f;
+        public const float ShopEntryGap = 20f;
+
+        /// <summary>Aufbau des Shop Tabs, relativ zur Seite. count wird auf 0 bis ShopMaxEntries begrenzt.</summary>
+        public static UiShopRects ShopPage(float pageW, int count)
+        {
+            int n = count < 0 ? 0 : (count > ShopMaxEntries ? ShopMaxEntries : count);
+            float m = UiMetrics.SheetMargin;
+            float inner = pageW - 2f * m;
+            var r = new UiShopRects();
+            r.Title = new UiRect(m, 40f, inner, 100f);
+            r.Notice = new UiRect(m, 150f, inner, 110f);
+            r.Entries = new UiRect[n];
+            for (int i = 0; i < n; i++)
+            {
+                r.Entries[i] = new UiRect(m, 280f + i * (ShopEntryH + ShopEntryGap), inner, ShopEntryH);
+            }
+            r.Rules = new UiRect(m, 280f + ShopMaxEntries * (ShopEntryH + ShopEntryGap), inner, 140f);
+            return r;
+        }
+
+        /// <summary>Innenaufbau einer Shop Karte, relativ zur Karte.</summary>
+        public static UiShopEntryRects ShopEntry(float cardW)
+        {
+            const float pad = 32f;
+            float h = ShopEntryH;
+            var r = new UiShopEntryRects();
+            r.Button = new UiRect(cardW - pad - UiMetrics.BuyButtonW, h - pad - UiMetrics.BuyButtonH, UiMetrics.BuyButtonW, UiMetrics.BuyButtonH);
+            r.Title = new UiRect(pad, 20f, cardW - 2f * pad, 56f);
+            r.Body = new UiRect(pad, 80f, cardW - 2f * pad, 48f);
+            r.Status = new UiRect(pad, r.Button.Y, r.Button.X - 20f - pad, UiMetrics.BuyButtonH);
             return r;
         }
 
