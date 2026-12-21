@@ -34,6 +34,65 @@ namespace Gatewright.Game
         public const string EraResetTitle = "Wird zurückgesetzt";
         public const string EraResetBody = "Gold, Betriebe, Manager, Verteidigung und Wellen";
 
+        public const string WallHpLabel = "Lebenspunkte nach der nächsten Welle";
+        public const string WallDangerLabel = "Gefahr der nächsten Welle";
+        public const string WallEffectGuard = "Senkt den Schaden an der Mauer";
+
+        // Shop: alles Platzhalter, keine Preise, keine echten Käufe.
+        public const string ShopNotice = "Platzhalter. Hier gibt es noch nichts zu kaufen.";
+        public const string ShopNoAdsTitle = "Keine Werbung";
+        public const string ShopNoAdsBody = "Platzhalter: einmaliger Kauf im App Store. Preis folgt.";
+        public const string ShopOfflineDoubleTitle = "Offline Zeit verdoppeln";
+        public const string ShopOfflineDoubleBody = "Platzhalter: Werbung ansehen, freiwillig.";
+        public const string ShopStatusPlaceholder = "Noch nicht verfügbar";
+        public const string ShopButtonSoon = "Bald";
+        public const string ShopRulesText = "Werbung ist immer freiwillig. Es gibt keine Werbung für Premium Währung.";
+
+        public static string WallHpValue(double now, double max)
+        {
+            return NumberFormat.Format(now) + " von " + NumberFormat.Format(max);
+        }
+
+        public static string WallDangerValue(double danger)
+        {
+            return NumberFormat.Percent(danger) + (danger >= 1.0 ? ", Mauer fällt" : "");
+        }
+
+        public static string WallDangerAfter(double danger)
+        {
+            return "Gefahr danach " + NumberFormat.Percent(danger);
+        }
+
+        public static string WallWave(int waveNumber, bool boss)
+        {
+            return "Welle " + NumberFormat.Whole(waveNumber) + (boss ? ", Boss" : "");
+        }
+
+        public static string WallEffectHp(double now, double after)
+        {
+            return "Lebenspunkte " + NumberFormat.Format(now) + " > " + NumberFormat.Format(after);
+        }
+
+        public static string WallEffectDps(double now, double after)
+        {
+            return "Schaden " + NumberFormat.Format(now) + "/s > " + NumberFormat.Format(after) + "/s";
+        }
+
+        public static string WallFalls(int total, int inRow, int retreatAfter)
+        {
+            return "Mauerfälle " + NumberFormat.Whole(total) + ", in Folge " + NumberFormat.Whole(inRow) + " von " + NumberFormat.Whole(retreatAfter);
+        }
+
+        public static string WallRetreatRule(int retreatAfter, int retreatWaves)
+        {
+            return "Nach " + NumberFormat.Whole(retreatAfter) + " Mauerfällen in Folge geht es " + NumberFormat.Whole(retreatWaves) + " Wellen zurück.";
+        }
+
+        public static string WallRetreatWarning(int retreatWaves)
+        {
+            return "Achtung: Noch ein Mauerfall, dann geht es " + NumberFormat.Whole(retreatWaves) + " Wellen zurück.";
+        }
+
         public static string LevelText(int level)
         {
             return "Stufe " + NumberFormat.Whole(level);

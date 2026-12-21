@@ -2,13 +2,14 @@ using UnityEngine;
 
 namespace Gatewright.Game
 {
-    /// <summary>Verbindet die neue Oberflaeche mit dem GameRunner (Zustand lesen, Kaeufe und Aera Reset ausloesen).</summary>
+    /// <summary>Verbindet die neue Oberflaeche mit dem GameRunner (Zustand lesen, Kaeufe, Ausbau der Verteidigung und Aera Reset ausloesen).</summary>
     internal sealed class GameRunnerSource : IUiGameSource
     {
         public Gatewright.Core.GameState State { get { GameRunner r = GameRunner.Instance; return r == null ? null : r.State; } }
         public double PartialSeconds { get { GameRunner r = GameRunner.Instance; return r == null ? 0.0 : r.PartialSeconds; } }
         public void BuyBusiness(int index) { GameRunner r = GameRunner.Instance; if (r != null) r.BuyBusiness(index); }
         public void BuyManager(int index) { GameRunner r = GameRunner.Instance; if (r != null) r.BuyManager(index); }
+        public void BuyDefense(int kind) { GameRunner r = GameRunner.Instance; if (r != null) r.BuyDefense(kind); }
         public int ExpectedPrestigeGain() { GameRunner r = GameRunner.Instance; return r == null ? 0 : r.ExpectedPrestigeGain(); }
         public void DoPrestige() { GameRunner r = GameRunner.Instance; if (r != null) r.DoPrestige(); }
     }

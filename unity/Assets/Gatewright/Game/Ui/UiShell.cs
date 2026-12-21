@@ -13,6 +13,7 @@ namespace Gatewright.Game
         double PartialSeconds { get; }
         void BuyBusiness(int index);
         void BuyManager(int index);
+        void BuyDefense(int kind);
         int ExpectedPrestigeGain();
         void DoPrestige();
     }
@@ -45,6 +46,33 @@ namespace Gatewright.Game
             public Text Income;
         }
 
+        sealed class WallRowView
+        {
+            public RectTransform Root;
+            public Text Name;
+            public Text Level;
+            public Text Effect;
+            public Text DangerAfter;
+            public UiSkinButton Buy;
+        }
+
+        sealed class ShopCardView
+        {
+            public RectTransform Root;
+            public Text Title;
+            public Text Body;
+            public Text Status;
+            public UiSkinButton Button;
+        }
+
+        /// <summary>Balken aus Spur und Fuellung. Die Breite der Fuellung setzt Refresh.</summary>
+        sealed class BarView
+        {
+            public RectTransform Track;
+            public Image Fill;
+            public float W, H;
+        }
+
         readonly IUiGameSource source;
         readonly UiArt art;
 
@@ -73,12 +101,19 @@ namespace Gatewright.Game
 
         // Seiten
         RectTransform pageWall, pageEra, pageShop;
-        Image[] pageBgs = new Image[2];
         Text eraTitle, eraSealLabel, eraSealValue, eraGain, eraHint, eraKeepTitle, eraKeepBody, eraResetTitle, eraResetBody;
         RectTransform eraSealCard, eraKeepCard, eraResetCard;
         UiSkinButton eraButton;
-        Text[] pageTitles = new Text[2];
-        Text[] pageHints = new Text[2];
+
+        // Mauer Seite
+        Text wallTitle, wallHpLabel, wallHpValue, wallDangerLabel, wallDangerValue, wallWave, wallFalls, wallRetreat;
+        RectTransform wallHpCard, wallDangerCard;
+        BarView wallHpBar, wallDangerBar;
+        readonly List<WallRowView> wallRows = new List<WallRowView>();
+
+        // Shop Seite
+        Text shopTitle, shopNotice, shopRules;
+        readonly List<ShopCardView> shopCards = new List<ShopCardView>();
 
         // Bottom Sheet
         RectTransform sheetRt;
@@ -332,8 +367,8 @@ namespace Gatewright.Game
 
         void BuildPages()
         {
-            pageWall = BuildSimplePage("PageMauer", 0, GameTexts.WallPageTitle);
-            pageShop = BuildSimplePage("PageShop", 1, GameTexts.ShopPageTitle);
+            BuildWallPage();
+            BuildShopPage();
 
             pageEra = NewRect("PageAera", root);
             Image bg = pageEra.gameObject.AddComponent<Image>();
@@ -361,16 +396,100 @@ namespace Gatewright.Game
             eraResetBody = UiText.Make("Body", eraResetCard, GameTexts.EraResetBody, 36, UiPalette.Text, TextAnchor.MiddleLeft, false, true);
         }
 
-        RectTransform BuildSimplePage(string name, int slot, string title)
+        RectTransform BuildPageRoot(string name)
         {
             RectTransform rt = NewRect(name, root);
             Image bg = rt.gameObject.AddComponent<Image>();
             bg.raycastTarget = true;
             UiSprites.Apply(bg, art != null ? art.page : null, 1, UiPalette.Wood);
-            pageBgs[slot] = bg;
-            pageTitles[slot] = UiText.Make("Title", rt, title, 72, UiPalette.Gold, TextAnchor.MiddleLeft, true, true);
-            pageHints[slot] = UiText.Make("Hint", rt, GameTexts.PagePlaceholder, 40, UiPalette.Muted, TextAnchor.UpperLeft, false, true);
             return rt;
+        }
+
+        BarView BuildBar(string name, Transform parent)
+        {
+            BarView b = new BarView();
+            Image track = NewImage(name, parent);
+            track.sprite = UiSprites.Placeholder(12);
+            track.type = Image.Type.Sliced;
+            track.color = UiSprites.ToColor(UiPalette.BarTrack);
+            b.Track = track.rectTransform;
+            b.Fill = NewImage("Fill", b.Track);
+            b.Fill.sprite = UiSprites.Placeholder(12);
+            b.Fill.type = Image.Type.Sliced;
+            b.Fill.color = UiSprites.ToColor(UiPalette.Gold);
+            return b;
+        }
+
+        static void PlaceBar(BarView b, UiRect r)
+        {
+            Place(b.Track, r);
+            b.W = r.W;
+            b.H = r.H;
+        }
+
+        static void SetBar(BarView b, float fill, Rgba color)
+        {
+            float f = fill < 0f ? 0f : (fill > 1f ? 1f : fill);
+            Place(b.Fill.rectTransform, new UiRect(0f, 0f, b.W * f, b.H));
+            b.Fill.enabled = f > 0f;
+            b.Fill.color = UiSprites.ToColor(color); // Graphic.color setzt nur bei Aenderung neu
+        }
+
+        void BuildWallPage()
+        {
+            pageWall = BuildPageRoot("PageMauer");
+            wallTitle = UiText.Make("Title", pageWall, GameTexts.WallPageTitle, 72, UiPalette.Gold, TextAnchor.MiddleLeft, true, true);
+
+            wallHpCard = BuildCard("HpCard", pageWall);
+            wallHpLabel = UiText.Make("Label", wallHpCard, GameTexts.WallHpLabel, 34, UiPalette.Muted, TextAnchor.UpperLeft, false, true);
+            wallHpValue = UiText.Make("Value", wallHpCard, "", 56, UiPalette.Text, TextAnchor.MiddleLeft, true, true);
+            wallHpBar = BuildBar("HpBar", wallHpCard);
+
+            wallDangerCard = BuildCard("DangerCard", pageWall);
+            wallDangerLabel = UiText.Make("Label", wallDangerCard, GameTexts.WallDangerLabel, 34, UiPalette.Muted, TextAnchor.UpperLeft, false, true);
+            wallWave = UiText.Make("Wave", wallDangerCard, "", 34, UiPalette.Muted, TextAnchor.UpperRight, true, true);
+            wallDangerValue = UiText.Make("Value", wallDangerCard, "", 56, UiPalette.Text, TextAnchor.MiddleLeft, true, true);
+            wallDangerBar = BuildBar("DangerBar", wallDangerCard);
+            wallFalls = UiText.Make("Falls", wallDangerCard, "", 34, UiPalette.Text, TextAnchor.MiddleLeft, false, true);
+            wallRetreat = UiText.Make("Retreat", wallDangerCard, "", 32, UiPalette.Muted, TextAnchor.MiddleLeft, false, true);
+
+            for (int i = 0; i < WallPageModel.RowCount; i++)
+            {
+                WallRowView r = new WallRowView();
+                r.Root = BuildCard("Defense" + i, pageWall);
+                r.Name = UiText.Make("Name", r.Root, GameTexts.DefenseNames[i], 46, UiPalette.Text, TextAnchor.MiddleLeft, true, true);
+                r.Level = UiText.Make("Level", r.Root, "", 32, UiPalette.Muted, TextAnchor.MiddleRight, false, true);
+                r.Effect = UiText.Make("Effect", r.Root, "", 32, UiPalette.Text, TextAnchor.MiddleLeft, false, true);
+                r.DangerAfter = UiText.Make("DangerAfter", r.Root, "", 30, UiPalette.Muted, TextAnchor.MiddleLeft, false, true);
+                r.Buy = new UiSkinButton("Buy", r.Root, art, UiButtonKind.Buy, UiButtonText.Stacked, 28, 44, 28);
+                int captured = i;
+                r.Buy.Button.onClick.AddListener(delegate { if (source != null) source.BuyDefense(captured); });
+                wallRows.Add(r);
+            }
+        }
+
+        void BuildShopPage()
+        {
+            ShopPageModel m = ShopPageModel.Create();
+            pageShop = BuildPageRoot("PageShop");
+            shopTitle = UiText.Make("Title", pageShop, m.Title, 72, UiPalette.Gold, TextAnchor.MiddleLeft, true, true);
+            shopNotice = UiText.Make("Notice", pageShop, m.NoticeText, 36, UiPalette.Muted, TextAnchor.MiddleLeft, false, true);
+            int n = Math.Min(m.Entries.Length, UiLayoutCalc.ShopMaxEntries);
+            for (int i = 0; i < n; i++)
+            {
+                ShopEntry e = m.Entries[i];
+                ShopCardView c = new ShopCardView();
+                c.Root = BuildCard("Entry" + i, pageShop);
+                c.Title = UiText.Make("Title", c.Root, e.Title, 46, UiPalette.Text, TextAnchor.MiddleLeft, true, true);
+                c.Body = UiText.Make("Body", c.Root, e.Body, 32, UiPalette.Muted, TextAnchor.MiddleLeft, false, true);
+                c.Status = UiText.Make("Status", c.Root, e.StatusText, 32, UiPalette.Muted, TextAnchor.MiddleLeft, false, true);
+                // Platzhalter: kein Listener, kein Kauf, keine Werbung.
+                c.Button = new UiSkinButton("Button", c.Root, art, UiButtonKind.Neutral, UiButtonText.Single, 40, 40, 28);
+                c.Button.SetContent(e.ButtonText, "");
+                c.Button.SetEnabled(e.ButtonEnabled);
+                shopCards.Add(c);
+            }
+            shopRules = UiText.Make("Rules", pageShop, m.RulesText, 32, UiPalette.Muted, TextAnchor.UpperLeft, false, true);
         }
 
         RectTransform BuildCard(string name, Transform parent)
@@ -544,11 +663,9 @@ namespace Gatewright.Game
             Place(pageWall, layout.Page);
             Place(pageShop, layout.Page);
             Place(pageEra, layout.Page);
+            LayoutWallPage();
+            LayoutShopPage();
             UiEraRects e = UiLayoutCalc.EraPage(layout.Page.W);
-            Place(pageTitles[0].rectTransform, e.Title);
-            Place(pageHints[0].rectTransform, new UiRect(e.Title.X, e.Title.Bottom + 8f, e.Title.W, 120f));
-            Place(pageTitles[1].rectTransform, e.Title);
-            Place(pageHints[1].rectTransform, new UiRect(e.Title.X, e.Title.Bottom + 8f, e.Title.W, 120f));
 
             Place(eraTitle.rectTransform, e.Title);
             Place(eraSealCard, e.SealCard);
@@ -563,6 +680,57 @@ namespace Gatewright.Game
             Place(eraResetCard, e.ResetCard);
             Place(eraResetTitle.rectTransform, new UiRect(32f, 24f, e.ResetCard.W - 64f, 52f));
             Place(eraResetBody.rectTransform, new UiRect(32f, 84f, e.ResetCard.W - 64f, e.ResetCard.H - 108f));
+        }
+
+        void LayoutWallPage()
+        {
+            UiWallRects w = UiLayoutCalc.WallPage(layout.Page.W);
+            Place(wallTitle.rectTransform, w.Title);
+
+            Place(wallHpCard, w.HpCard);
+            float hw = w.HpCard.W - 64f;
+            Place(wallHpLabel.rectTransform, new UiRect(32f, 20f, hw, 44f));
+            Place(wallHpValue.rectTransform, new UiRect(32f, 66f, hw, 64f));
+            PlaceBar(wallHpBar, new UiRect(32f, w.HpCard.H - 50f, hw, 28f));
+
+            Place(wallDangerCard, w.DangerCard);
+            float dw = w.DangerCard.W - 64f;
+            Place(wallDangerLabel.rectTransform, new UiRect(32f, 20f, dw * 0.65f, 44f));
+            Place(wallWave.rectTransform, new UiRect(32f + dw * 0.65f, 20f, dw * 0.35f, 44f));
+            Place(wallDangerValue.rectTransform, new UiRect(32f, 66f, dw, 64f));
+            PlaceBar(wallDangerBar, new UiRect(32f, 140f, dw, 28f));
+            Place(wallFalls.rectTransform, new UiRect(32f, 184f, dw, 46f));
+            Place(wallRetreat.rectTransform, new UiRect(32f, 234f, dw, 46f));
+
+            for (int i = 0; i < wallRows.Count && i < w.Rows.Length; i++)
+            {
+                WallRowView r = wallRows[i];
+                UiWallRowRects rr = UiLayoutCalc.WallRow(w.Rows[i].W);
+                Place(r.Root, w.Rows[i]);
+                Place(r.Name.rectTransform, rr.Name);
+                Place(r.Level.rectTransform, rr.Level);
+                Place(r.Effect.rectTransform, rr.Effect);
+                Place(r.DangerAfter.rectTransform, rr.DangerAfter);
+                Place(r.Buy.Root, rr.Button);
+            }
+        }
+
+        void LayoutShopPage()
+        {
+            UiShopRects s = UiLayoutCalc.ShopPage(layout.Page.W, shopCards.Count);
+            Place(shopTitle.rectTransform, s.Title);
+            Place(shopNotice.rectTransform, s.Notice);
+            for (int i = 0; i < shopCards.Count && i < s.Entries.Length; i++)
+            {
+                ShopCardView c = shopCards[i];
+                UiShopEntryRects cr = UiLayoutCalc.ShopEntry(s.Entries[i].W);
+                Place(c.Root, s.Entries[i]);
+                Place(c.Title.rectTransform, cr.Title);
+                Place(c.Body.rectTransform, cr.Body);
+                Place(c.Status.rectTransform, cr.Status);
+                Place(c.Button.Root, cr.Button);
+            }
+            Place(shopRules.rectTransform, s.Rules);
         }
 
         void LayoutSheet()
@@ -694,6 +862,33 @@ namespace Gatewright.Game
             confirmGo.transform.SetAsLastSibling();
         }
 
+        // ------------------------------------------------------------------ Mauer
+
+        void RefreshWall(WallPageModel w)
+        {
+            if (w == null) return;
+            SetText(wallHpValue, w.HpText);
+            SetBar(wallHpBar, w.HpFill, UiPalette.Text);
+            SetText(wallWave, w.WaveText);
+            SetText(wallDangerValue, w.DangerText);
+            wallDangerValue.color = UiSprites.ToColor(UiPalette.DangerColor(w.DangerBand));
+            SetBar(wallDangerBar, w.DangerFill, UiPalette.DangerColor(w.DangerBand));
+            SetText(wallFalls, w.FallsText);
+            SetText(wallRetreat, w.RetreatText);
+            wallRetreat.color = UiSprites.ToColor(w.RetreatWarning ? UiPalette.DangerMedium : UiPalette.Muted);
+            for (int i = 0; i < wallRows.Count && i < w.Rows.Length; i++)
+            {
+                WallRowView r = wallRows[i];
+                WallDefenseRow d = w.Rows[i];
+                SetText(r.Name, d.Name);
+                SetText(r.Level, d.LevelText);
+                SetText(r.Effect, d.EffectText);
+                SetText(r.DangerAfter, d.DangerAfterText);
+                r.Buy.SetContent(GameTexts.SheetUpgrade, d.PriceText);
+                r.Buy.SetEnabled(d.Affordable);
+            }
+        }
+
         // ------------------------------------------------------------------ Aktualisieren
 
         static void SetText(Text t, string s)
@@ -756,6 +951,8 @@ namespace Gatewright.Game
             SetText(eraHint, e.HintText);
             eraButton.SetContent(e.ButtonText, "");
             eraButton.SetEnabled(e.ButtonEnabled);
+
+            RefreshWall(m.Wall);
 
             if (sheet.Visible) RefreshSheet();
         }

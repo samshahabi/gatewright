@@ -80,6 +80,23 @@ namespace Gatewright.Game
         public static readonly Rgba TopBarFill = Rgba.FromHex(0x1B1612, 0.72f);
         public static readonly Rgba Scrim = Rgba.FromHex(0x000000, 0.45f);
 
+        /// <summary>Gefahr Balken: ruhig, warnend, kritisch. Kein Gruen, das bleibt dem Kaufen vorbehalten.</summary>
+        public static readonly Rgba DangerLow = Rgba.FromHex(0x8FAFC8);
+        public static readonly Rgba DangerMedium = Rgba.FromHex(0xE09A3A);
+        public static readonly Rgba DangerHigh = Rgba.FromHex(0xD9614C);
+        /// <summary>Leere Spur unter Balken.</summary>
+        public static readonly Rgba BarTrack = WoodDark;
+
+        public static Rgba DangerColor(DangerBand band)
+        {
+            switch (band)
+            {
+                case DangerBand.High: return DangerHigh;
+                case DangerBand.Medium: return DangerMedium;
+                default: return DangerLow;
+            }
+        }
+
         public static readonly Rgba OnBuy = WoodDark;
         public static readonly Rgba OnGold = WoodDark;
 
