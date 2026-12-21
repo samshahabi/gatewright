@@ -1,0 +1,6 @@
+{
+  "WoodPanel": {"border": [20, 20, 20, 20]},
+  "BuyButton": {"border": [36, 36, 36, 36]},
+  "TabBar": {"border": [24, 12, 24, 12]},
+  "TopBar": {"border": [6, 8, 6, 6]}
+}
