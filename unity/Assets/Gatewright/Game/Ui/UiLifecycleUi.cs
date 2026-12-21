@@ -35,6 +35,7 @@ namespace Gatewright.Game
             store = new SettingsStore(Application.persistentDataPath);
             haptics = new DeviceHaptics(store);
             welcome = new UiWelcome(art, haptics);
+            welcome.Collected += delegate { MonetizationRuntime.RequestBreak(AdBreak.WelcomeClosed); };
             welcome.Build(shell.Root);
             settings = new UiSettings(art, store, haptics, source);
             settings.Build(shell.Root, shell.GearSlot);

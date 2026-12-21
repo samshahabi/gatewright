@@ -111,6 +111,19 @@ namespace Gatewright.Game
             }
         }
 
+        /// <summary>Offene natuerliche Pause an die Pflichtwerbung geben, mit allem, was gerade sperrt.</summary>
+        void ProcessAdBreak()
+        {
+            bool welcomeOpen = lifecycleUi != null && lifecycleUi.WelcomeOpen;
+            bool settingsOpen = lifecycleUi != null && lifecycleUi.SettingsOpen;
+            OnboardingUiState ui = shell.OnboardingState(welcomeOpen, settingsOpen);
+            AdBreakContext ctx = new AdBreakContext();
+            ctx.OnboardingHint = onboarding != null && onboarding.HintVisible;
+            ctx.DialogOpen = ui.Blocked || ui.SheetOpen;
+            ctx.TransitionCard = shell.EraFlowBusy;
+            MonetizationRuntime.ProcessBreak(ctx);
+        }
+
         void Update()
         {
             if (shell == null)
@@ -122,6 +135,7 @@ namespace Gatewright.Game
             shell.Tick(dt);
             if (lifecycleUi != null) lifecycleUi.Tick(shell);
             if (onboarding != null) onboarding.Tick(dt);
+            ProcessAdBreak();
             refreshT += dt;
             if (refreshT >= RefreshSeconds)
             {

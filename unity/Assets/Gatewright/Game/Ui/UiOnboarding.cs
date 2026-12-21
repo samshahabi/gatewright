@@ -131,6 +131,9 @@ namespace Gatewright.Game
             if (c != null && c.gameObject.activeSelf != on) c.gameObject.SetActive(on);
         }
 
+        /// <summary>Hinweisblase sichtbar (sperrt die Pflichtwerbung).</summary>
+        public bool HintVisible { get { return built && bubble != null && bubble.gameObject.activeSelf; } }
+
         void SetShown(bool on)
         {
             SetActive(bubble, on);

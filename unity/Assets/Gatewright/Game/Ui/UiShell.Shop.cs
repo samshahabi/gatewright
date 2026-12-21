@@ -25,6 +25,7 @@ namespace Gatewright.Game
                 SetText(c.Status, e.StatusText);
                 c.Button.SetContent(e.ButtonText, e.PriceText);
                 c.Button.SetEnabled(e.ButtonEnabled && ShopRules.IsAllowed(e));
+                c.Button.SetVisible(e.ButtonVisible);
             }
         }
     }

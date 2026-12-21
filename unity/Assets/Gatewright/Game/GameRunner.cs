@@ -160,6 +160,7 @@ namespace Gatewright.Game
             _view.ResetTracking(_g);
             _dirty = true;
             SaveNow();
+            MonetizationRuntime.OnReturn(report);
             ShowWelcomeIfNeeded(report);
         }
 
@@ -207,6 +208,7 @@ namespace Gatewright.Game
                 _g.Tick();
             }
 
+            if (!_life.IsAway) MonetizationRuntime.Frame(dt);
             if (_life.Frame(dt))
             {
                 SaveNow();

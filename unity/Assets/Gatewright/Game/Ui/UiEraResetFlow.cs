@@ -26,6 +26,8 @@ namespace Gatewright.Game
 
         EraResetConfirmModel model;
         bool built;
+        /// <summary>Reset dieses Durchlaufs erfolgt: am Ende der Karte eine natuerliche Pause melden.</summary>
+        bool resetOk;
 
         public UiEraResetFlow(IUiGameSource source, UiArt art)
         {
@@ -208,12 +210,19 @@ namespace Gatewright.Game
                 int gain = source != null ? source.DoPrestige() : -1;
                 if (flow.ResetResult(gain))
                 {
+                    resetOk = true;
                     EraTransitionCardModel c = EraTransitionCardModel.FromResult(source.State, gain);
                     cTitle.text = c.Title;
                     cBody.text = c.Body;
                 }
             }
             Apply();
+            // Uebergang ganz vorbei: natuerliche Pause fuer die Pflichtwerbung (nur nach einem echten Reset).
+            if (!flow.CardVisible && resetOk)
+            {
+                resetOk = false;
+                MonetizationRuntime.RequestBreak(AdBreak.EraTransitionDone);
+            }
         }
 
         void Apply()
