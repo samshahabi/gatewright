@@ -154,6 +154,26 @@ namespace Gatewright.Game
         public bool SheetOpen { get { return sheet.WantsOpen; } }
         public UiTab ActiveTab { get { return tabs.Active; } }
 
+        // ------------------------------------------------------------------ Onboarding (nur lesen)
+
+        internal UiLayoutResult Layout { get { return layout; } }
+
+        /// <summary>Was gerade sichtbar ist, für UiOnboarding. Die Aera Bestaetigung blockiert Hinweise.</summary>
+        internal OnboardingUiState OnboardingState()
+        {
+            OnboardingUiState s = new OnboardingUiState(tabs.Active, built && sheet.WantsOpen, (int)sheetBuilding);
+            s.Blocked = confirmGo != null && confirmGo.activeSelf;
+            return s;
+        }
+
+        /// <summary>Rechteck eines Onboarding Ziels in Canvas Einheiten. false, wenn nicht sichtbar.</summary>
+        internal bool TryGetHintRect(HintTarget t, out UiRect r)
+        {
+            r = new UiRect(0f, 0f, 0f, 0f);
+            if (!built || layout == null) return false;
+            return OnboardingLayout.TargetRect(layout, t, content.anchoredPosition.y, sheet.OffsetDown(layout.Sheet.H), out r);
+        }
+
         // ------------------------------------------------------------------ Aufbau
 
         public void Build(Transform parent)
