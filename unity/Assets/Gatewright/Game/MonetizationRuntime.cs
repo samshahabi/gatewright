@@ -7,7 +7,9 @@ namespace Gatewright.Game
     /// <summary>
     /// Verdrahtung der Monetarisierung ohne MonoBehaviour. GameRunner ruft Init nach dem Laden und OnOfflineReport
     /// nach jedem Laden. Ohne echtes SDK sind die Dienste nicht bereit, die Shop Knoepfe bleiben gesperrt.
-    /// Mit dem Scripting Define GATEWRIGHT_FAKE_STORE gelten die Fake Dienste (nur Editor und Development Builds gedacht).
+    /// Mit dem Scripting Define GATEWRIGHT_FAKE_STORE gelten die Fake Dienste, aber nur im Editor und in Development Builds
+    /// (ein Release Build mit versehentlich gesetztem Define bekommt trotzdem die Null Dienste).
+    /// Callbacks der Dienste muessen auf dem Unity Main Thread kommen (Vertrag von IRewardedAds und IPurchases).
     /// Ein echtes SDK registriert spaeter eigene IRewardedAds und IPurchases ueber Register, vor Init.
     /// </summary>
     public static class MonetizationRuntime
@@ -28,12 +30,13 @@ namespace Gatewright.Game
             if (store != null) purchases = store;
         }
 
-        public static void Init(string saveDir, Func<GameState> state)
+        /// <param name="saveNow">Sofort speichern (GameRunner.SaveNow), z. B. direkt nach einer Werbe Belohnung.</param>
+        public static void Init(string saveDir, Func<GameState> state, Action saveNow)
         {
             dir = saveDir;
             if (ads == null || purchases == null)
             {
-#if GATEWRIGHT_FAKE_STORE
+#if GATEWRIGHT_FAKE_STORE && (UNITY_EDITOR || DEVELOPMENT_BUILD)
                 if (ads == null) ads = new FakeRewardedAds();
                 if (purchases == null) purchases = new FakePurchases();
                 UsesFake = true;
@@ -42,7 +45,7 @@ namespace Gatewright.Game
                 if (purchases == null) purchases = new NullPurchases();
 #endif
             }
-            OfflineAd = new OfflineAdController(state, ads);
+            OfflineAd = new OfflineAdController(state, ads, saveNow);
             Purchases = new PurchaseController(purchases, Entitlements.Load(dir), delegate (Entitlements e) { e.Save(dir); });
         }
 

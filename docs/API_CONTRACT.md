@@ -87,7 +87,7 @@ Dateiname `save.json` im Ordner `dir`, Umschlag mit `Version`, `SavedAtUtcMs`, `
 Reine Logik in `unity/Assets/Gatewright/Game/Logic/Monetization.cs`, `Entitlements.cs`, `MonetizationControllers.cs` (Namespace `Gatewright.Game`, kein UnityEngine, Tests in `MonetizationTests.cs`).
 ```csharp
 public enum AdResult { Completed, Skipped, Failed }
-public interface IRewardedAds { bool IsReady(string placement); void Show(string placement, Action<AdResult> onDone); }
+public interface IRewardedAds { bool IsReady(string placement); void Show(string placement, Action<AdResult> onDone); } // onDone genau einmal, auf dem Unity Main Thread
 public static class AdPlacements { const string OfflineDouble = "offline_double_ad"; }
 public static class ProductIds { NoAds = "no_ads", StarterPack = "starter_pack", SupporterPack = "supporter_pack"; }
 public enum ProductStatus { Unavailable, Available, Owned, Pending }
@@ -95,12 +95,13 @@ public enum PurchaseResult { Purchased, Cancelled, Failed, Pending }
 public sealed class ProductInfo { string Id; ProductStatus Status; string PriceText; } // PriceText nur vom Dienst, sonst null
 public interface IPurchases { bool IsReady { get; } ProductInfo GetProduct(string id); void Buy(string id, Action<string, PurchaseResult> onDone); void Restore(Action<string[], bool> onDone); }
 ```
+- Threading: Alle Callbacks von `IRewardedAds` und `IPurchases` müssen auf dem Unity Main Thread kommen. Die Belohnung ändert den `GameState` und speichert sofort. Ein SDK, das auf einem eigenen Thread meldet, holt den Aufruf selbst auf den Main Thread zurück (z. B. über eine Warteschlange im `Update`).
 - Implementierungen: `NullRewardedAds`, `NullPurchases` (nie bereit, Standard ohne SDK), `FakeRewardedAds`, `FakePurchases` (deterministisch, liefern keinen Preis).
 - `Entitlements`: gekaufte Produkt Ids in eigener Datei `entitlements.json` neben `save.json` (`{"Version":1,"Owned":["no_ads"]}`). Fehlt die Datei, gibt es keine Berechtigungen. `SaveData` und `save.json` bleiben unverändert.
 - `PurchaseController`: Kauf und Wiederherstellen, gekaufte Ids landen in `Entitlements` und werden gespeichert.
-- `OfflineAdController` ("Offline Zeit verdoppeln" = Obergrenze `OffCapH` auf `AdCapH`): Beim Laden rechnet `SaveService` wie bisher mit `adBoost = false`. Nach `AdResult.Completed` rechnet der Controller `min(HoursReal, AdCapH) - HoursCredited` Stunden mit `GameState.Offline(h, true)` nach. `OffWaveCap` gilt dabei für die ganze Abwesenheit. Ergebnis gleich wie Laden mit `adBoost = true` (Test). Angebot nur wenn `Capped`, nie bei Skipped oder Failed, bleibt bei einem kurzen Neuladen (App Pause während der Werbung) stehen.
+- `OfflineAdController` ("Offline Zeit verdoppeln" = Obergrenze `OffCapH` auf `AdCapH`): Beim Laden rechnet `SaveService` wie bisher mit `adBoost = false`. Nach `AdResult.Completed` rechnet der Controller `min(HoursReal, AdCapH) - HoursCredited` Stunden mit `GameState.Offline(h, true)` nach. `OffWaveCap` gilt dabei für die ganze Abwesenheit. Ergebnis gleich wie Laden mit `adBoost = true` (Test). Angebot nur wenn `Capped`, nie bei Skipped oder Failed, bleibt bei einem kurzen Neuladen (App Pause während der Werbung) stehen. Nach einer verbuchten Belohnung ruft der Controller sofort `saveNow` (Konstruktor Parameter, in Unity `GameRunner.SaveNow` über `MonetizationRuntime.Init(dir, state, saveNow)`).
 - `ShopPageModel.Create(PurchaseController, OfflineAdController)`: Status je Eintrag (`ShopEntryState` Placeholder, Available, Owned, Unavailable, Pending). Ohne bereiten Dienst bleibt der Platzhalter mit gesperrtem Knopf. `ShopPageModel.Create()` bleibt reiner Platzhalter.
-- Unity: `Game/MonetizationRuntime.cs` (statisch, kein MonoBehaviour). `GameRunner` ruft `Init` nach dem Laden und `OnOfflineReport` bei jedem Laden. `UiShell.Shop.cs` setzt Status und Knöpfe. Scripting Define `GATEWRIGHT_FAKE_STORE` schaltet die Fake Dienste ein (nur Editor und Development Builds), sonst Null Dienste. Ein echtes SDK meldet sich über `MonetizationRuntime.Register(ads, purchases)` vor `Init`.
+- Unity: `Game/MonetizationRuntime.cs` (statisch, kein MonoBehaviour). `GameRunner` ruft `Init` nach dem Laden und `OnOfflineReport` bei jedem Laden. `UiShell.Shop.cs` setzt Status und Knöpfe. Scripting Define `GATEWRIGHT_FAKE_STORE` schaltet die Fake Dienste ein, abgesichert mit `#if GATEWRIGHT_FAKE_STORE && (UNITY_EDITOR || DEVELOPMENT_BUILD)`, sonst Null Dienste. Ein echtes SDK meldet sich über `MonetizationRuntime.Register(ads, purchases)` vor `Init`.
 
 Regeln: Rewarded Ads nur freiwillig, nie für Premium Währung, kein Interstitial, kein Banner (die Schnittstelle kennt nur Rewarded). Offline Cap hängt nie am Kauf: `Entitlements` (auch `no_ads`) ändern die Offline Obergrenze nicht. Keine erfundenen Preise.
 

@@ -16,11 +16,15 @@ namespace Gatewright.Game
         public const string OfflineDouble = "offline_double_ad";
     }
 
-    /// <summary>Freiwillige Werbung mit Belohnung. Es gibt bewusst keine Methoden fuer Interstitial oder Banner.</summary>
+    /// <summary>
+    /// Freiwillige Werbung mit Belohnung. Es gibt bewusst keine Methoden fuer Interstitial oder Banner.
+    /// Vertrag: onDone muss auf dem Unity Main Thread kommen (die Belohnung aendert den GameState und speichert).
+    /// Ein SDK, das auf einem eigenen Thread meldet, muss den Aufruf selbst auf den Main Thread zurueckholen.
+    /// </summary>
     public interface IRewardedAds
     {
         bool IsReady(string placement);
-        /// <summary>Zeigt die Werbung. onDone kommt genau einmal, auch bei Fehlern (dann Failed).</summary>
+        /// <summary>Zeigt die Werbung. onDone kommt genau einmal, auch bei Fehlern (dann Failed), immer auf dem Unity Main Thread.</summary>
         void Show(string placement, Action<AdResult> onDone);
     }
 
@@ -47,7 +51,7 @@ namespace Gatewright.Game
         public string PriceText;
     }
 
-    /// <summary>In App Kaeufe. Alle Produkte sind vorerst einmalige Kaeufe (non consumable).</summary>
+    /// <summary>In App Kaeufe. Alle Produkte sind vorerst einmalige Kaeufe (non consumable). Callbacks wie bei IRewardedAds nur auf dem Unity Main Thread.</summary>
     public interface IPurchases
     {
         bool IsReady { get; }

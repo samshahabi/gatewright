@@ -53,7 +53,7 @@ namespace Gatewright.Game
 
             OfflineReport report = null;
             _g = LoadState(out report);
-            MonetizationRuntime.Init(_dir, delegate { return _g; });
+            MonetizationRuntime.Init(_dir, delegate { return _g; }, SaveNow);
 
             GameView.EnsureEventSystem(transform);
             _view = new GameView(this);

@@ -181,6 +181,25 @@ namespace Gatewright.Game.Logic.Tests
                 }
             });
 
+            test("Monetarisierung: nach verbuchter Belohnung sofort speichern", () =>
+            {
+                OfflineReport r;
+                var g = LoadAfter(Prepared(), 10, false, out r);
+                int saves = 0;
+                var ads = new FakeRewardedAds { NextResult = AdResult.Skipped };
+                var c = new OfflineAdController(() => g, ads, () => saves++);
+                c.OnOfflineReport(r);
+                OfflineAdOutcome o = null;
+                ok(c.Request(x => o = x) && !o.Applied && saves == 0, "Skipped speichert nicht");
+                ads.NextResult = AdResult.Failed;
+                ok(c.Request(x => o = x) && !o.Applied && saves == 0, "Failed speichert nicht");
+                ads.NextResult = AdResult.Completed;
+                int savesAtCallback = -1;
+                ok(c.Request(x => { o = x; savesAtCallback = saves; }) && o.Applied, "Completed verbucht");
+                ok(saves == 1 && savesAtCallback == 1, "genau einmal gespeichert, vor dem Rueckruf: " + saves);
+                ok(!c.Request(null) && saves == 1, "kein zweites Angebot, kein zweites Speichern");
+            });
+
             test("Monetarisierung: Werbung nicht bereit", () =>
             {
                 OfflineReport r;

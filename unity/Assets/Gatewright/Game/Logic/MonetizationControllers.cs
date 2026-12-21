@@ -25,15 +25,19 @@ namespace Gatewright.Game
     {
         readonly Func<GameState> state;
         readonly IRewardedAds ads;
+        readonly Action saveNow;
         double extraHours;
         int wavesAlready;
         bool showing;
 
-        public OfflineAdController(Func<GameState> state, IRewardedAds ads)
+        /// <param name="saveNow">Speichert den Spielstand sofort. Wird direkt nach einer verbuchten Belohnung gerufen,
+        /// damit ein Absturz oder Beenden direkt danach die Gutschrift nicht verliert. Darf null sein (Tests).</param>
+        public OfflineAdController(Func<GameState> state, IRewardedAds ads, Action saveNow = null)
         {
             if (state == null) throw new ArgumentNullException("state");
             this.state = state;
             this.ads = ads ?? new NullRewardedAds();
+            this.saveNow = saveNow;
         }
 
         /// <summary>Stunden, die die Werbung noch anrechnen wuerde (0 = kein Angebot).</summary>
@@ -83,6 +87,7 @@ namespace Gatewright.Game
                 showing = false;
                 var o = new OfflineAdOutcome { Result = res };
                 if (res == AdResult.Completed) Apply(o);
+                if (o.Applied && saveNow != null) saveNow();
                 if (onDone != null) onDone(o);
             });
             return true;
