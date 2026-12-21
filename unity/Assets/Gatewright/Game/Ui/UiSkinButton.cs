@@ -135,7 +135,7 @@ namespace Gatewright.Game
                 else if (v == ButtonVisual.Disabled) Bg.color = new Color(0.5f, 0.5f, 0.5f, 1f);
             }
 
-            Color tc = UiSprites.ToColor(text);
+            Color tc = UiSprites.ToColor(UiPalette.ButtonText(v, text, UiSprites.HasArt(slot)));
             Label.color = tc;
             Price.color = tc;
         }

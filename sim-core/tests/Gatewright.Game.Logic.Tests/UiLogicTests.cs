@@ -259,6 +259,19 @@ namespace Gatewright.Game.Logic.Tests
                 ok(Rgba.Contrast(UiPalette.Text, UiPalette.Wood) >= 7f, "Text auf Holz");
                 ok(Rgba.Contrast(UiPalette.Muted, UiPalette.Wood) >= 4.5f, "gedaempfter Text auf Holz");
             });
+            test("UI Palette: Knopf Text auf gemalter Grafik", () =>
+            {
+                Rgba f, t;
+                UiPalette.BuyColors(ButtonVisual.Normal, out f, out t);
+                ok(UiPalette.ButtonText(ButtonVisual.Normal, t, false).Equals(t), "ohne Grafik unveraendert");
+                Rgba onArt = UiPalette.ButtonText(ButtonVisual.Normal, t, true);
+                ok(onArt.Equals(UiPalette.Text), "mit Grafik helle Schrift");
+                // Mittelton des gemalten gruenen Kaufknopfs (Art/Ui/BuyButton.png), grob gemessen.
+                Rgba paintedGreen = Rgba.FromHex(0x2E4F2A);
+                ok(Rgba.Contrast(paintedGreen, onArt) >= 4.5f, "lesbar auf Gruen " + Rgba.Contrast(paintedGreen, onArt));
+                ok(UiPalette.ButtonText(ButtonVisual.Pressed, t, true).Equals(UiPalette.Text), "gedrueckt hell");
+                ok(UiPalette.ButtonText(ButtonVisual.Disabled, t, true).Equals(UiPalette.DisabledText), "deaktiviert gedaempft");
+            });
 
             // ---------------------------------------------------------------- Tween, Sheet
             test("UI Tween: Easing Randwerte", () =>

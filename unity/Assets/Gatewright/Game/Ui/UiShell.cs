@@ -332,7 +332,9 @@ namespace Gatewright.Game
             tabBar = NewRect("TabBar", root);
             tabBarBg = tabBar.gameObject.AddComponent<Image>();
             tabBarBg.raycastTarget = true;
-            UiSprites.Apply(tabBarBg, art != null ? art.tabBar : null, 1, UiPalette.WoodDark);
+            // Die Tab Leisten Grafik hat vier Faecher fest eingemalt und verzerrt beim Strecken ueber die
+            // ganze Breite samt unterem Rand. Bis es einzelne Tab Sprites gibt, ruhiger Holzton.
+            UiSprites.Apply(tabBarBg, null, 1, UiPalette.WoodDark);
 
             for (int i = 0; i < UiTabsModel.Count; i++)
             {

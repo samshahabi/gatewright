@@ -100,6 +100,16 @@ namespace Gatewright.Game
         public static readonly Rgba OnBuy = WoodDark;
         public static readonly Rgba OnGold = WoodDark;
 
+        /// <summary>
+        /// Textfarbe auf einem Knopf. Die Grafiken (UiArt) sind dunkel gemalt, dort braucht es helle Schrift.
+        /// Ohne Grafik bleibt die Farbe aus dem Zustand (dunkle Schrift auf hellem Platzhalter).
+        /// </summary>
+        public static Rgba ButtonText(ButtonVisual v, Rgba stateText, bool hasArt)
+        {
+            if (!hasArt) return stateText;
+            return v == ButtonVisual.Disabled ? DisabledText : Text;
+        }
+
         /// <summary>Farben eines Kaufen Knopfes je Zustand.</summary>
         public static void BuyColors(ButtonVisual v, out Rgba fill, out Rgba text)
         {
