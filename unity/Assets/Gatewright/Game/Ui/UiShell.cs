@@ -83,6 +83,7 @@ namespace Gatewright.Game
         RectTransform topBar, topContent, coin;
         Image topBarBg, coinImg;
         Text goldText, incomeText, waveText;
+        RectTransform gearSlot; // Platz fuer das Zahnrad, gefuellt von UiSettings
 
         // Panel mit Zeilen
         RectTransform panel, viewport, content;
@@ -153,6 +154,11 @@ namespace Gatewright.Game
 
         public bool SheetOpen { get { return sheet.WantsOpen; } }
         public UiTab ActiveTab { get { return tabs.Active; } }
+
+        /// <summary>Fuer Fenster ueber der Oberflaeche (UiWelcome, UiSettings).</summary>
+        public RectTransform Root { get { return root; } }
+        public RectTransform GearSlot { get { return gearSlot; } }
+        public UiLayoutResult Layout { get { return layout; } }
 
         // ------------------------------------------------------------------ Aufbau
 
@@ -257,6 +263,7 @@ namespace Gatewright.Game
             goldText = UiText.Make("Gold", topContent, "0", 64, UiPalette.Gold, TextAnchor.MiddleLeft, true, true);
             incomeText = UiText.Make("Income", topContent, "+0/s", 40, UiPalette.Muted, TextAnchor.MiddleCenter, false, true);
             waveText = UiText.Make("Wave", topContent, "", 44, UiPalette.Text, TextAnchor.MiddleRight, true, true);
+            gearSlot = NewRect("GearSlot", topContent);
         }
 
         void BuildPanel()
@@ -623,6 +630,7 @@ namespace Gatewright.Game
             Place(goldText.rectTransform, tb.Gold);
             Place(incomeText.rectTransform, tb.Income);
             Place(waveText.rectTransform, tb.Wave);
+            Place(gearSlot, tb.Gear);
 
             // Das Panel reicht 40 Einheiten unter die Tab Leiste, damit die runden unteren Ecken keine Luecke zeigen.
             Place(panel, new UiRect(layout.Panel.X, layout.Panel.Y, layout.Panel.W, layout.Panel.H + 40f));

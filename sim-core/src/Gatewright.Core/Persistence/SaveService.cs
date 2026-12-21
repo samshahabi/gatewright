@@ -93,6 +93,33 @@ namespace Gatewright.Core.Persistence
             catch (Exception) { g = null; return false; }
         }
 
+        /// <summary>Removes save, backup and temp file. Returns false on IO errors, never throws for a valid dir.
+        /// Used by "Spielstand zuruecksetzen"; settings in other files stay.</summary>
+        public static bool Delete(string dir)
+        {
+            if (string.IsNullOrEmpty(dir)) throw new ArgumentException("dir");
+            try
+            {
+                foreach (string name in new[] { FileName, BakName, TmpName })
+                {
+                    string path = Path.Combine(dir, name);
+                    if (File.Exists(path)) File.Delete(path);
+                }
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        /// <summary>Credits the absence since sinceUtcMs to a state in memory (return from background without reload).
+        /// Same rules as LoadOrNew: clock backwards or under a minute gives no credit, cap OffCapH (with ad AdCapH).</summary>
+        public static OfflineReport ApplyOfflineSince(GameState g, long sinceUtcMs, GatewrightParams p, DateTime utcNow, bool adBoost)
+        {
+            if (g == null) throw new ArgumentNullException("g");
+            if (p == null) throw new ArgumentNullException("p");
+            return ApplyOffline(g, sinceUtcMs, p, utcNow, adBoost);
+        }
+
         static OfflineReport ApplyOffline(GameState g, long savedAtMs, GatewrightParams p, DateTime utcNow, bool adBoost)
         {
             bool back;

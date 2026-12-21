@@ -33,6 +33,7 @@ namespace Gatewright.Game
 
         UiShell shell;
         IUiGameSource source;
+        UiLifecycleUi lifecycleUi; // Willkommen Fenster und Einstellungen (UiLifecycleUi.cs)
         float refreshT;
         bool legacyHidden;
 
@@ -89,6 +90,8 @@ namespace Gatewright.Game
             shell = new UiShell(source, use);
             shell.Build(transform);
             shell.Refresh();
+            lifecycleUi = new UiLifecycleUi(use);
+            lifecycleUi.Build(shell);
             HideLegacy();
         }
 
@@ -112,6 +115,7 @@ namespace Gatewright.Game
             }
             float dt = Time.unscaledDeltaTime;
             shell.Tick(dt);
+            if (lifecycleUi != null) lifecycleUi.Tick(shell);
             refreshT += dt;
             if (refreshT >= RefreshSeconds)
             {
