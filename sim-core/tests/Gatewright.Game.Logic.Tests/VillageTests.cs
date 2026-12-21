@@ -129,7 +129,7 @@ namespace Gatewright.Game.Logic.Tests
                 assertTrue(Near(ppuX, ppuY, 1e-2f), "quadratische Pixel");
             });
 
-            test("Dorf Layout: Bauplätze links nach rechts, innerhalb der Sicht, Mauer rechts", () =>
+            test("Dorf Layout: Bauplätze in zwei Reihen, innerhalb der Sicht, Mauer rechts", () =>
             {
                 float[][] sizes = { new[] { 1080f, 1920f }, new[] { 1170f, 2532f }, new[] { 750f, 1334f }, new[] { 1640f, 2360f }, new[] { 1920f, 1080f } };
                 foreach (float[] s in sizes)
@@ -138,11 +138,15 @@ namespace Gatewright.Game.Logic.Tests
                     for (int i = 0; i < 5; i++)
                     {
                         assertTrue(g.SlotX[i] > g.Left && g.SlotX[i] < g.Right, "Slot sichtbar " + s[0] + "x" + s[1] + "/" + i);
-                        if (i > 0) assertTrue(g.SlotX[i] - g.SlotX[i - 1] > 1.2f, "Abstand größer als Gebäudebreite " + s[0] + "x" + s[1]);
+                        assertTrue(g.SlotX[i] < g.WallX, "Mauer rechts vom Platz " + i);
                     }
-                    assertTrue(g.SlotX[4] < g.WallX, "Mauer rechts vom letzten Platz");
+                    // Innerhalb einer Reihe von links nach rechts mit Abstand größer als 1.2 (früher: alle fünf in einer Reihe).
+                    int[] back = { (int)BuildingId.Quarry, (int)BuildingId.Market, (int)BuildingId.Keep };
+                    int[] front = { (int)BuildingId.Farm, (int)BuildingId.Smithy };
+                    for (int k = 1; k < back.Length; k++) assertTrue(g.SlotX[back[k]] - g.SlotX[back[k - 1]] > 1.2f, "Abstand hinten " + s[0] + "x" + s[1]);
+                    for (int k = 1; k < front.Length; k++) assertTrue(g.SlotX[front[k]] - g.SlotX[front[k - 1]] > 1.2f, "Abstand vorne " + s[0] + "x" + s[1]);
                     assertTrue(g.WallX < g.Right, "Mauer im Bild");
-                    assertTrue(g.SlotX[0] < 0f && g.SlotX[4] > g.SlotX[0] && g.SlotX[4] < g.Right, "von links Richtung Mitte");
+                    assertTrue(g.SlotX[0] < 0f && g.SlotX[1] < 0f, "beginnt links");
                     assertTrue(g.GroundY > g.Bottom && g.GroundY < g.Top, "Boden im Bild");
                     assertTrue(g.BuildingBaseY < g.GroundY, "Füße stehen im Boden");
                     assertTrue(g.Left == -g.Right && g.Bottom == -g.Top, "Kamera mittig");
@@ -171,6 +175,169 @@ namespace Gatewright.Game.Logic.Tests
                 }
             });
 
+            // ---------------------------------------------------------------- Zwei Reihen
+            test("Dorf Zwei Reihen: Zuordnung, hinten kleiner und höher, vorne vor hinten", () =>
+            {
+                var g = VillageLayout.Compute(1170, 2532);
+                int[] back = { (int)BuildingId.Quarry, (int)BuildingId.Market, (int)BuildingId.Keep };
+                int[] front = { (int)BuildingId.Farm, (int)BuildingId.Smithy };
+                foreach (int b in back) assertTrue(g.SlotRow[b] == VillageLayout.BackRow, "hinten " + b);
+                foreach (int f in front) assertTrue(g.SlotRow[f] == VillageLayout.FrontRow, "vorne " + f);
+                foreach (int b in back)
+                {
+                    assertTrue(Near(g.SlotY[b], g.BackBaseY, 1e-6f) && g.BackBaseY > g.FrontBaseY + 0.5f, "hinten höher " + b);
+                    assertTrue(Near(g.SlotW[b], g.SlotWidth * VillageLayout.BackRowScale, 1e-5f), "hinten kleiner " + b);
+                    assertTrue(Near(g.SlotH[b], g.SlotMaxHeight * VillageLayout.BackRowScale, 1e-5f), "hinten niedriger " + b);
+                    foreach (int f in front)
+                    {
+                        assertTrue(VillageLayout.SortingOrder(g.SlotRow[b], 5) < VillageLayout.SortingOrder(g.SlotRow[f], 5), "Gebäude hinten zuerst");
+                        assertTrue(VillageLayout.SortingOrder(g.SlotRow[b], 0) < VillageLayout.SortingOrder(g.SlotRow[f], 0), "Bauplatz hinten zuerst");
+                    }
+                }
+                foreach (int f in front)
+                {
+                    assertTrue(Near(g.SlotY[f], g.GroundY - VillageLayout.FootSink, 1e-6f), "vorne auf dem Boden " + f);
+                    assertTrue(Near(g.SlotW[f], g.SlotWidth, 1e-6f), "vorne volle Box " + f);
+                }
+                assertTrue(VillageLayout.SortingOrder(VillageLayout.FrontRow, 0) < VillageLayout.SortingOrder(VillageLayout.BackRow, 1), "Gebäude hinten vor Bauplatz vorne");
+                assertTrue(VillageLayout.WallBox(g).Y0 == g.FrontBaseY, "Mauer steht vorne am Boden");
+                assertTrue(VillageLayout.WallBox(g).Y1 > g.BackBaseY + g.SlotH[(int)BuildingId.Keep] * 0.5f, "Mauer reicht über beide Reihen");
+            });
+
+            test("Dorf Zwei Reihen: Gebäude etwa doppelt so groß wie in einer Reihe", () =>
+            {
+                // Eine Reihe vorher: Box 9 * 0.15 * 0.92 breit, Stufe 1 bei 0.7.
+                const float oldW = 9f * 0.15f * 0.92f;
+                const float oldMin = 0.7f;
+                foreach (float[] sz in new[] { new[] { 1170f, 2532f }, new[] { 1080f, 1920f }, new[] { 1536f, 2048f } })
+                {
+                    var g = VillageLayout.Compute(sz[0], sz[1]);
+                    float oldArea = 0f, newArea = 0f;
+                    for (int i = 0; i < 5; i++)
+                    {
+                        // querformatiges Bild 1.8 : 1, Breite begrenzt
+                        WorldRect r = VillageLayout.ArtRect(g, i, 1.8f, 5);
+                        newArea += r.Width * r.Height;
+                        oldArea += oldW * oldW / 1.8f;
+                        assertTrue(r.Width >= oldW * 1.3f, "jedes Gebäude deutlich größer " + sz[0] + "/" + i);
+                        WorldRect r1 = VillageLayout.ArtRect(g, i, 1.8f, 1);
+                        assertTrue(r1.Width >= oldW * oldMin * 1.4f, "Stufe 1 nicht winzig " + sz[0] + "/" + i);
+                    }
+                    assertTrue(newArea >= 2f * oldArea, "mindestens doppelte Fläche " + sz[0] + ": " + newArea / oldArea);
+                    assertTrue(g.WallMaxWidth >= 9f * 0.16f * 1.4f || g.VisibleWidth > 9.01f, "Mauer größer " + sz[0]);
+                }
+                assertTrue(Near(ArtFit.MinStageScale, 0.8f, 1e-6f), "Stufe 1 bei 80 Prozent");
+            });
+
+            test("Dorf Zwei Reihen: alles sichtbar und unverzerrt bei 9:19.5, 9:16, 3:4 und quer", () =>
+            {
+                float[][] sizes = { new[] { 1170f, 2532f }, new[] { 1179f, 2556f }, new[] { 1080f, 1920f }, new[] { 750f, 1334f }, new[] { 1536f, 2048f }, new[] { 1640f, 2360f }, new[] { 2048f, 1536f }, new[] { 1920f, 1080f } };
+                float[] aspects = { 1.0f, 1.08f, 1.5f, 2.2f, 2.82f };
+                foreach (float[] sz in sizes)
+                {
+                    var g = VillageLayout.Compute(sz[0], sz[1]);
+                    string k = sz[0] + "x" + sz[1];
+                    assertTrue(Near(sz[0] / g.VisibleWidth, g.ScenePixelHeight / g.VisibleHeight, 1e-2f), "unverzerrt " + k);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        WorldRect box = VillageLayout.SlotBox(g, i);
+                        assertTrue(box.X0 > g.Left && box.X1 < g.Right && box.Y0 > g.Bottom && box.Y1 < g.Top, "Box im Bild " + k + "/" + i);
+                        WorldRect plot = VillageLayout.PlotRect(g, i);
+                        assertTrue(plot.X0 >= box.X0 && plot.X1 <= box.X1 && plot.Y1 <= box.Y1, "Bauplatz in der Box " + k + "/" + i);
+                        foreach (float a in aspects)
+                            for (int st = 1; st <= 5; st++)
+                            {
+                                WorldRect r = VillageLayout.ArtRect(g, i, a, st);
+                                assertTrue(r.X0 >= box.X0 - 1e-4f && r.X1 <= box.X1 + 1e-4f && r.Y1 <= box.Y1 + 1e-4f, "Bild in der Box " + k + "/" + i);
+                                assertTrue(Near(r.Width / r.Height, a, 1e-3f), "Seitenverhältnis bleibt " + k + "/" + i);
+                            }
+                    }
+                    WorldRect w = VillageLayout.WallBox(g);
+                    assertTrue(w.X0 > g.Left && w.X1 <= g.Right + 1e-4f && w.Y1 < g.Top && w.Y0 > g.Bottom, "Mauer im Bild " + k);
+                    assertTrue(w.Width > 0.2f * g.VisibleWidth || g.VisibleWidth > 9.01f, "Mauer groß " + k);
+                }
+            });
+
+            test("Dorf Zwei Reihen: jedes Gebäude bleibt sichtbar und antippbar", () =>
+            {
+                // Vorne stehen Bauernhof und Schmiede, deren Bilder mindestens 1.43 : 1 querformatig sind (hier 1.4).
+                // Hinten alles von hochformatnah (Burgfried 1.08) bis sehr flach (Markthalle 2.82).
+                float[] frontAspects = { 1.4f, 2.2f };
+                float[] backAspects = { 1.08f, 2.82f };
+                int[] stages = { 0, 1, 3, 5 };
+                float[][] sizes = { new[] { 1170f, 2532f }, new[] { 1080f, 1920f }, new[] { 1536f, 2048f } };
+                const int N = 16;
+                foreach (float[] sz in sizes)
+                {
+                    var g = VillageLayout.Compute(sz[0], sz[1]);
+                    var art = new WorldRect[5];
+                    var tap = new WorldRect[5];
+                    var order = new int[5];
+                    var st = new int[5];
+                    foreach (float fa in frontAspects)
+                        foreach (float ba in backAspects)
+                            for (int combo = 0; combo < 1024; combo++)
+                            {
+                                int c = combo;
+                                for (int i = 0; i < 5; i++)
+                                {
+                                    st[i] = stages[c % 4];
+                                    c /= 4;
+                                    float a = g.SlotRow[i] == VillageLayout.BackRow ? ba : fa;
+                                    art[i] = st[i] == 0 ? VillageLayout.PlotRect(g, i) : VillageLayout.ArtRect(g, i, a, st[i]);
+                                    tap[i] = VillageLayout.TapRect(art[i]);
+                                    order[i] = VillageLayout.SortingOrder(g.SlotRow[i], st[i]);
+                                }
+                                for (int i = 0; i < 5; i++)
+                                {
+                                    int wonTap = 0, seenArt = 0;
+                                    for (int y = 0; y < N; y++)
+                                        for (int x = 0; x < N; x++)
+                                        {
+                                            float px = tap[i].X0 + (x + 0.5f) * tap[i].Width / N;
+                                            float py = tap[i].Y0 + (y + 0.5f) * tap[i].Height / N;
+                                            bool lost = false;
+                                            for (int j = 0; j < 5 && !lost; j++)
+                                                if (j != i && order[j] >= order[i] && tap[j].Contains(px, py)) lost = true;
+                                            if (!lost) wonTap++;
+                                            float ax = art[i].X0 + (x + 0.5f) * art[i].Width / N;
+                                            float ay = art[i].Y0 + (y + 0.5f) * art[i].Height / N;
+                                            bool hidden = false;
+                                            for (int j = 0; j < 5 && !hidden; j++)
+                                                if (j != i && order[j] > order[i] && st[j] > 0 && art[j].Contains(ax, ay)) hidden = true;
+                                            if (!hidden) seenArt++;
+                                        }
+                                    float wonArea = wonTap / (float)(N * N) * tap[i].Width * tap[i].Height;
+                                    string k = sz[0] + "x" + sz[1] + " b" + i + " " + st[0] + st[1] + st[2] + st[3] + st[4] + " " + fa + "/" + ba;
+                                    assertTrue(wonArea >= 0.5f * VillageLayout.MinTapSize * VillageLayout.MinTapSize, "antippbar " + k + ": " + wonArea);
+                                    assertTrue(seenArt >= N * N / 2, "mindestens halb sichtbar " + k + ": " + seenArt);
+                                }
+                            }
+                }
+            });
+
+            test("Dorf Zwei Reihen: Fuß, Bauplatz und Platzhalter Skalierung", () =>
+            {
+                assertTrue(Near(ArtFit.FootDrop(465f, 1.2f), 1.2f * 8f / 465f, 1e-6f), "Rand unter dem Fuß");
+                assertTrue(ArtFit.FootDrop(0f, 1f) == 0f && ArtFit.FootDrop(100f, float.NaN) == 0f, "ungültig");
+                assertTrue(ArtFit.FootDrop(6f, 1f) == 0f, "Bild kleiner als der Rand");
+                var g = VillageLayout.Compute(1170, 2532);
+                for (int i = 0; i < 5; i++)
+                {
+                    WorldRect plot = VillageLayout.PlotRect(g, i);
+                    float natural = VillagePlaceholderPixels.PlotWidth / VillagePlaceholderPixels.Ppu;
+                    assertTrue(Near(ArtFit.PlotScale(g.SlotW[i]) * natural, plot.Width, 1e-4f), "Erdfleck Skalierung passt zum Layout " + i);
+                    assertTrue(Near(plot.Width, g.SlotW[i] * VillageLayout.PlotFill, 1e-4f), "Erdfleck füllt den Bauplatz " + i);
+                    float ps = ArtFit.PlaceholderScale(g.SlotW[i], g.SlotH[i]);
+                    float w5 = VillagePlaceholderPixels.StageWidth(5) / VillagePlaceholderPixels.Ppu * ps;
+                    float h5 = VillagePlaceholderPixels.StageHeight(5) / VillagePlaceholderPixels.Ppu * ps;
+                    assertTrue(w5 <= g.SlotW[i] + 1e-4f && h5 <= g.SlotH[i] + 1e-4f && (Near(w5, g.SlotW[i], 1e-4f) || Near(h5, g.SlotH[i], 1e-4f)), "Platzhalter Stufe 5 füllt die Box " + i);
+                }
+                assertTrue(ArtFit.PlotScale(0f) == 0f && ArtFit.PlaceholderScale(0f, 1f) == 0f, "ohne Box keine Skalierung");
+                WorldRect t = VillageLayout.TapRect(new WorldRect(0f, 2f, 0.4f, 2.2f));
+                assertTrue(Near(t.Width, 1f, 1e-6f) && Near(t.Height, 1f, 1e-6f) && t.Y0 == 2f && Near((t.X0 + t.X1) * 0.5f, 0.2f, 1e-6f), "Tippfläche mindestens Fingerbreite, unten bündig");
+            });
+
             // ---------------------------------------------------------------- Ebenen
             test("Dorf Ebenen: Zeichenreihenfolge", () =>
             {
@@ -178,6 +345,8 @@ namespace Gatewright.Game.Logic.Tests
                 assertTrue(VillageLayers.Hills < VillageLayers.Ground, "Hügel hinter Boden");
                 assertTrue(VillageLayers.Ground < VillageLayers.Plot, "Boden hinter Bauplatz");
                 assertTrue(VillageLayers.Plot < VillageLayers.Building, "Bauplatz hinter Gebäude");
+                assertTrue(VillageLayers.Ground < VillageLayers.PlotBack && VillageLayers.PlotBack < VillageLayers.Plot, "Bauplatz hinten hinter vorne");
+                assertTrue(VillageLayers.Plot < VillageLayers.BuildingBack && VillageLayers.BuildingBack < VillageLayers.Building, "Gebäude hinten hinter vorne");
                 assertTrue(VillageLayers.Building < VillageLayers.Wall, "Mauer vor Gebäude");
                 assertTrue(VillageLayers.Wall < VillageLayers.Smoke, "Rauch ganz oben");
             });
@@ -291,7 +460,8 @@ namespace Gatewright.Game.Logic.Tests
                         for (int i = 3; i < px.Length; i += 4) if (px[i] > 0) opaque++;
                         assertTrue(opaque > w * h / 3, "gefüllt " + b + "/" + s);
                         float width = w / VillagePlaceholderPixels.Ppu;
-                        assertTrue(width <= 1.25f && width <= VillageLayout.SlotStepU * VillageLayout.WorldWidth, "passt in den Bauplatz " + b + "/" + s);
+                        // Früher gegen SlotStepU (eine Reihe). Platzhalter werden jetzt auf die Box skaliert, natürliche Größe bleibt klein.
+                        assertTrue(width <= 1.25f, "natürliche Größe klein " + b + "/" + s);
                     }
                 }
             });

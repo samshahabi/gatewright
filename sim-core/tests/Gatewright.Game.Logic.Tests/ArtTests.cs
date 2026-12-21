@@ -93,15 +93,26 @@ namespace Gatewright.Game.Logic.Tests
                 {
                     var g = VillageLayout.Compute(sz[0], sz[1]);
                     string k = sz[0] + "x" + sz[1];
-                    assertTrue(g.SlotWidth > 0f && g.SlotWidth < g.SlotX[1] - g.SlotX[0], "Gebäude überlappen nicht " + k);
-                    assertTrue(g.SlotMaxHeight > 0f && g.BuildingBaseY + g.SlotMaxHeight < g.Top, "Gebäude oben sichtbar " + k);
+                    // Zwei Reihen: innerhalb einer Reihe überlappen die Boxen nicht (früher: Breite kleiner als Platzabstand).
+                    for (int i = 0; i < 5; i++)
+                        for (int j = i + 1; j < 5; j++)
+                        {
+                            if (g.SlotRow[i] != g.SlotRow[j]) continue;
+                            WorldRect a = VillageLayout.SlotBox(g, i), b = VillageLayout.SlotBox(g, j);
+                            assertTrue(a.X1 < b.X0 || b.X1 < a.X0, "Gebäude einer Reihe überlappen nicht " + k + "/" + i + "/" + j);
+                        }
+                    for (int i = 0; i < 5; i++)
+                    {
+                        WorldRect r = VillageLayout.SlotBox(g, i);
+                        assertTrue(g.SlotH[i] > 0f && r.Y1 < g.Top, "Gebäude oben sichtbar " + k + "/" + i);
+                        assertTrue(r.X1 < VillageLayout.WallBox(g).X0, "Gebäude vor der Mauer " + k + "/" + i);
+                        // 16:9 Gebäude füllt die Breite, Höhe passt
+                        float s = ArtFit.Contain(16f, 9f, g.SlotW[i], g.SlotH[i]);
+                        assertTrue(Near(16f * s, g.SlotW[i], 1e-4f), "16:9 nach Breite " + k + "/" + i);
+                    }
                     assertTrue(g.WallMaxHeight > g.WallMaxWidth, "Mauer hochformatig " + k);
                     assertTrue(g.WallX + g.WallMaxWidth * 0.5f <= g.Right + 1e-4f, "Mauer rechts im Bild " + k);
-                    assertTrue(g.SlotX[4] + g.SlotWidth * 0.5f < g.WallX - g.WallMaxWidth * 0.5f, "letztes Gebäude vor der Mauer " + k);
                     assertTrue(g.BuildingBaseY + g.WallMaxHeight < g.Top, "Mauer oben sichtbar " + k);
-                    // 16:9 Gebäude füllt die Breite, Höhe passt
-                    float s = ArtFit.Contain(16f, 9f, g.SlotWidth, g.SlotMaxHeight);
-                    assertTrue(Near(16f * s, g.SlotWidth, 1e-4f), "16:9 nach Breite " + k);
                 }
             });
 
@@ -136,7 +147,8 @@ namespace Gatewright.Game.Logic.Tests
                 var g = VillageLayout.Compute(1080, 1920);
                 float natural = 1100f / b.PixelsPerUnit;
                 float ratio = g.SlotWidth / natural;
-                assertTrue(ratio > 0.6f && ratio < 1.5f, "Gebäude Skalierung nahe 1: " + ratio);
+                // Zwei Reihen: vorne größer (früher Obergrenze 1.5 für die eine Reihe), hinten mal BackRowScale.
+                assertTrue(ratio > 0.6f && ratio < 2.0f, "Gebäude Skalierung nahe 1: " + ratio);
             });
 
             test("Art Import: Dateinamen und Zahlen", () =>

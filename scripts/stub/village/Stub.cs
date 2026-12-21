@@ -19,19 +19,19 @@ namespace UnityEngine
     public class Texture : Object { public TextureWrapMode wrapMode; public FilterMode filterMode; }
     public class Texture2D : Texture { public Texture2D(int w, int h, TextureFormat f, bool mip) { } public void SetPixels32(Color32[] c) { } public void Apply() { } }
     public struct Bounds { public Vector3 size; }
-    public class Sprite : Object { public Bounds bounds; public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType mt, Vector4 border) => null; public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType mt) => null; }
+    public class Sprite : Object { public Bounds bounds; public Rect rect; public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType mt, Vector4 border) => null; public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType mt) => null; }
     public struct Vector2 { public float x, y; public Vector2(float x, float y) { this.x = x; this.y = y; }
         public static Vector2 zero => new Vector2(0, 0); public static Vector2 one => new Vector2(1, 1);
         public static Vector2 operator +(Vector2 a, Vector2 b) => new Vector2(a.x + b.x, a.y + b.y); public static Vector2 operator *(Vector2 a, float f) => new Vector2(a.x * f, a.y * f); }
-    public struct Rect { public Vector2 position, size; public Rect(float x, float y, float w, float h) { position = new Vector2(x, y); size = new Vector2(w, h); } public static bool operator ==(Rect a, Rect b) => true; public static bool operator !=(Rect a, Rect b) => false;
+    public struct Rect { public Vector2 position, size; public float width => size.x; public float height => size.y; public Rect(float x, float y, float w, float h) { position = new Vector2(x, y); size = new Vector2(w, h); } public static bool operator ==(Rect a, Rect b) => true; public static bool operator !=(Rect a, Rect b) => false;
         public override bool Equals(object o) => true; public override int GetHashCode() => 0; }
     public struct Color { public float r, g, b, a; public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
         public static Color white => new Color(1, 1, 1, 1); public static Color black => new Color(0, 0, 0, 1); public static Color Lerp(Color a, Color b, float t) => a; }
     public class Object { public static void Destroy(Object o) { } public static void DontDestroyOnLoad(Object o) { }
         public static implicit operator bool(Object o) => o != null; }
     public class Component : Object { public GameObject gameObject; public Transform transform; public T GetComponent<T>() => default(T); }
-    public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } public static implicit operator Vector2(Vector3 v) { return new Vector2(v.x, v.y); } }
-    public class Transform : Component { public Transform parent; public Vector3 localScale; public Vector3 position; public Vector3 localPosition; public void SetParent(Transform p, bool worldPositionStays) { parent = p; } public void SetAsLastSibling() { } public Vector3 InverseTransformPoint(Vector3 p) { return p; } }
+    public struct Vector3 { public float x, y, z; public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; } public static Vector3 zero => new Vector3(0, 0, 0); public static implicit operator Vector2(Vector3 v) { return new Vector2(v.x, v.y); } }
+    public class Transform : Component { public Transform parent; public Vector3 localScale; public Vector3 position; public Vector3 localPosition; public void SetParent(Transform p, bool worldPositionStays) { parent = p; } public void SetAsLastSibling() { } public Vector3 InverseTransformPoint(Vector3 p) { return p; } public Vector3 TransformPoint(Vector3 p) { return p; } }
     public class RectTransform : Transform { public Vector2 anchorMin, anchorMax, offsetMin, offsetMax, pivot, sizeDelta, anchoredPosition; }
     public class GameObject : Object { public string tag; public GameObject() { } public GameObject(string n, params Type[] c) { } public Transform transform; public bool activeSelf;
         public T AddComponent<T>() where T : Component, new() => new T(); public Component AddComponent(Type t) => null; public T GetComponent<T>() => default(T); public void SetActive(bool b) { } }
@@ -44,7 +44,7 @@ namespace UnityEngine
     public class ScriptableObject : Object { }
     [AttributeUsage(AttributeTargets.Class)] public sealed class CreateAssetMenuAttribute : Attribute { public string fileName, menuName; }
     public enum CameraClearFlags { Skybox, SolidColor }
-    public class Camera : Behaviour { public static Camera main; public bool orthographic; public float orthographicSize, depth; public Rect rect; public Color backgroundColor; public CameraClearFlags clearFlags; public int cullingMask; }
+    public class Camera : Behaviour { public static Camera main; public bool orthographic; public float orthographicSize, depth; public Rect rect; public Color backgroundColor; public CameraClearFlags clearFlags; public int cullingMask; public Vector3 WorldToScreenPoint(Vector3 p) { return p; } }
     public class Renderer : Behaviour { public int sortingOrder; }
     public class SpriteRenderer : Renderer { public Sprite sprite; public Color color; }
     public class Collider2D : Behaviour { public Vector2 offset; }

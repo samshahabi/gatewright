@@ -5,7 +5,7 @@ namespace Gatewright.Game
 {
     /// <summary>
     /// Baut die Dorfszene per Code und legt sie nach VillageLayout aus: Kamera (oben 70 Prozent), Himmel, Hügel und Boden
-    /// je Ära, fünf Bauplätze von links Richtung Mitte, Mauer rechts. Keine .unity Datei nötig.
+    /// je Ära, fünf Bauplätze in zwei Reihen (hinten drei, vorne zwei), Mauer rechts. Keine .unity Datei nötig.
     /// Echte Bilder: Resources/Village/BuildingArt_*, WallArt und EraArt_* (siehe BuildingArt, EraArt, Menü Gatewright/Art verbinden).
     /// </summary>
     public sealed class VillageScene
@@ -201,12 +201,12 @@ namespace Gatewright.Game
                 l.Ground.transform.localPosition = new Vector3(0f, g.Bottom, 0f);
             }
 
+            // Zwei Reihen (VillageLayout): hinten kleiner und höher, vorne groß am Boden. Die Mauer steht vorne rechts.
             for (int i = 0; i < Buildings.Length; i++)
             {
-                Buildings[i].transform.localPosition = new Vector3(g.SlotX[i], g.BuildingBaseY, 0f);
-                Buildings[i].SetSlotBox(g.SlotWidth, g.SlotMaxHeight);
+                Buildings[i].Place(g.SlotX[i], g.SlotY[i], g.SlotW[i], g.SlotH[i], g.SlotRow[i]);
             }
-            _wall.localPosition = new Vector3(g.WallX, g.BuildingBaseY, 0f);
+            _wall.localPosition = new Vector3(g.WallX, g.FrontBaseY, 0f);
             FitWall();
         }
 
@@ -235,6 +235,14 @@ namespace Gatewright.Game
                 if (fit > 0f) s = fit;
             }
             _wall.localScale = new Vector3(s, s, 1f);
+        }
+
+        /// <summary>Bildschirmpunkt (Pixel, Ursprung unten links) der Tippfläche eines Gebäudes, z. B. für Onboarding Hinweise.</summary>
+        public Vector3 BuildingScreenPoint(BuildingId id)
+        {
+            int i = (int)id;
+            if (Buildings == null || i < 0 || i >= Buildings.Length || SceneCamera == null) return Vector3.zero;
+            return SceneCamera.WorldToScreenPoint(Buildings[i].TapCenterWorld);
         }
 
         public void ShowEra(int era)

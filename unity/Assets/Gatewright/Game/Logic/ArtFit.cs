@@ -10,7 +10,9 @@ namespace Gatewright.Game
     public static class ArtFit
     {
         /// <summary>Kleinste Stufe eines Gebäudes relativ zur vollen Bauplatzgröße (Stufe 5 = 1).</summary>
-        public const float MinStageScale = 0.7f;
+        public const float MinStageScale = 0.8f;
+        /// <summary>Transparenter Rand unter dem Fuß der freigestellten Gebäudebilder (Pixel im Quellbild).</summary>
+        public const float BottomPaddingPx = 8f;
 
         static bool Valid(float v)
         {
@@ -44,6 +46,35 @@ namespace Gatewright.Game
             if (stage <= 1) return stage <= 0 ? 1f : MinStageScale;
             if (stage >= VillageConst.StageCount) return 1f;
             return MinStageScale + (1f - MinStageScale) * (stage - 1) / (VillageConst.StageCount - 1);
+        }
+
+        /// <summary>
+        /// Wie weit ein Bild nach unten rückt, damit der sichtbare Fuß (über BottomPaddingPx) auf der Fußlinie steht.
+        /// spritePixelHeight ist die Höhe des Quellbilds in Pixeln, worldHeight die gezeichnete Höhe. 0 bei ungültigen Werten.
+        /// </summary>
+        public static float FootDrop(float spritePixelHeight, float worldHeight)
+        {
+            if (!Valid(spritePixelHeight) || !Valid(worldHeight)) return 0f;
+            float pad = BottomPaddingPx < spritePixelHeight ? BottomPaddingPx : 0f;
+            return worldHeight * pad / spritePixelHeight;
+        }
+
+        /// <summary>
+        /// Skalierung der Platzhalter Gebäude (natürliche Größe in Welteinheiten): die Stufe 5 füllt die Box,
+        /// kleinere Stufen sind durch ihre Pixelmaße kleiner. 0 bei ungültiger Box.
+        /// </summary>
+        public static float PlaceholderScale(float boxW, float boxH)
+        {
+            float w = VillagePlaceholderPixels.StageWidth(VillageConst.StageCount) / VillagePlaceholderPixels.Ppu;
+            float h = VillagePlaceholderPixels.StageHeight(VillageConst.StageCount) / VillagePlaceholderPixels.Ppu;
+            return Contain(w, h, boxW, boxH);
+        }
+
+        /// <summary>Skalierung des Platzhalter Bauplatzes: Erdfleck so breit wie VillageLayout.PlotFill der Box. 0 bei ungültiger Box.</summary>
+        public static float PlotScale(float boxW)
+        {
+            if (!Valid(boxW)) return 0f;
+            return boxW * VillageLayout.PlotFill / (VillagePlaceholderPixels.PlotWidth / VillagePlaceholderPixels.Ppu);
         }
     }
 
