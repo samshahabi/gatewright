@@ -166,6 +166,46 @@ namespace Gatewright.Game.Logic.Tests
                 Settle(m, g, Dorf());
                 ok(m.Current == null, "hoechstens einmal");
             });
+            test("Onboarding: kurz gesehener Hinweis bleibt offen und kommt wieder", () =>
+            {
+                ok(OnboardingConfig.MinVisibleSeconds > 0.0 && OnboardingConfig.MinVisibleSeconds < 10.0, "Mindestdauer");
+                var g = NewState(); g.Own[0] = 2; g.Gold = 100;
+                var m = new OnboardingMachine(OnboardingProgress.New());
+                m.Update(g, Dorf(), OnboardingConfig.StartDelaySeconds);
+                ok(m.Current == OnboardingStep.NewBusiness, "da");
+                m.Update(g, Dorf(), OnboardingConfig.MinVisibleSeconds * 0.4);
+                ok(m.ShownSeconds > 0.0 && m.ShownSeconds < OnboardingConfig.MinVisibleSeconds, "kurz sichtbar " + m.ShownSeconds);
+                g.Gold = 0;
+                m.Update(g, Dorf(), 0.1);
+                ok(m.Current == null && !m.Progress.IsDone(OnboardingStep.NewBusiness), "weg, aber offen");
+                g.Gold = 100;
+                m.Update(g, Dorf(), OnboardingConfig.GapSeconds);
+                ok(m.Current == OnboardingStep.NewBusiness && m.ShownSeconds == 0.0, "kommt wieder: " + m.Current);
+                // Blockierte Zeit zählt nicht.
+                var blocked = Dorf(); blocked.Blocked = true;
+                m.Update(g, blocked, 100.0);
+                ok(m.ShownSeconds < OnboardingConfig.MinVisibleSeconds, "blockiert zählt nicht " + m.ShownSeconds);
+                m.Update(g, Dorf(), OnboardingConfig.MinVisibleSeconds);
+                g.Gold = 0;
+                m.Update(g, Dorf(), 0.1);
+                ok(m.Current == null && m.Progress.IsDone(OnboardingStep.NewBusiness), "lange genug: erledigt");
+            });
+            test("Onboarding: Datei fehlt, gesperrt oder gelesen", () =>
+            {
+                var fresh = NewState();
+                var old = NewState(); old.Own[0] = 5;
+                bool wb, persist;
+                var p = OnboardingProgress.Load(OnboardingFileRead.Missing, null, old, out wb, out persist);
+                ok(p.Finished && wb && persist, "fehlt: aus Spielstand ableiten und schreiben");
+                p = OnboardingProgress.Load(OnboardingFileRead.Missing, null, fresh, out wb, out persist);
+                ok(!p.Finished && wb && persist, "fehlt, neuer Spieler");
+                p = OnboardingProgress.Load(OnboardingFileRead.Failed, null, old, out wb, out persist);
+                ok(!wb && !persist, "gesperrt: nie überschreiben");
+                p = OnboardingProgress.Load(OnboardingFileRead.Ok, "onboarding1 3 0", old, out wb, out persist);
+                ok(p.DoneMask == 3 && !wb && persist, "gelesen: Inhalt gewinnt");
+                p = OnboardingProgress.Load(OnboardingFileRead.Ok, "kaputt", fresh, out wb, out persist);
+                ok(!p.Finished && !wb && persist, "kaputter Inhalt: ableiten, nicht sofort schreiben");
+            });
             test("Onboarding: Welle naht, Ziel Tab Mauer, endet mit der Welle", () =>
             {
                 var g = NewState(); g.Own[0] = 2;

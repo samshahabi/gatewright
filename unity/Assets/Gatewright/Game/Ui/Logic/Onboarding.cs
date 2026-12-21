@@ -31,6 +31,11 @@ namespace Gatewright.Game
         public const double GapSeconds = 3.0;
         /// <summary>Wartezeit nach dem Start, bevor der erste Hinweis erscheint.</summary>
         public const double StartDelaySeconds = 1.0;
+        /// <summary>
+        /// Ein Hinweis ab Schritt 3, dessen Gelegenheit vorbei ist, gilt nur als erledigt, wenn er so lange sichtbar war.
+        /// Sonst verschwindet er und bleibt offen (kommt bei der nächsten Gelegenheit wieder).
+        /// </summary>
+        public const double MinVisibleSeconds = 2.5;
     }
 
     /// <summary>Was die Oberfläche gerade zeigt (Eingabe für das Onboarding, nur lesen).</summary>
@@ -134,6 +139,41 @@ namespace Gatewright.Game
             if (TryParse(textOrNull, out p)) return p;
             return OnboardingRules.HasProgress(g) ? AllDone() : New();
         }
+
+        /// <summary>
+        /// Fortschritt aus dem Ergebnis des Dateizugriffs. Nur bei fehlender Datei wird aus dem Spielstand abgeleitet
+        /// und geschrieben (writeBack). Wirft das Lesen eine Ausnahme (Datei da, aber gesperrt), darf die Datei in
+        /// dieser Sitzung nicht überschrieben werden (persist false): sonst ginge echter Fortschritt verloren.
+        /// </summary>
+        public static OnboardingProgress Load(OnboardingFileRead read, string text, GameState g, out bool writeBack, out bool persist)
+        {
+            switch (read)
+            {
+                case OnboardingFileRead.Missing:
+                    writeBack = true;
+                    persist = true;
+                    return Load(null, g);
+                case OnboardingFileRead.Failed:
+                    writeBack = false;
+                    persist = false;
+                    return Load(null, g);
+                default:
+                    writeBack = false;
+                    persist = true;
+                    return Load(text, g);
+            }
+        }
+    }
+
+    /// <summary>Ergebnis beim Lesen von onboarding.txt.</summary>
+    public enum OnboardingFileRead
+    {
+        /// <summary>Datei gelesen (Inhalt kann trotzdem kaputt sein).</summary>
+        Ok = 0,
+        /// <summary>Datei existiert nicht.</summary>
+        Missing = 1,
+        /// <summary>Datei existiert, Lesen warf eine Ausnahme (z. B. gesperrt).</summary>
+        Failed = 2
     }
 
     /// <summary>Bedingungen der Schritte aus dem Spielzustand. Liest nur, ändert nie.</summary>
@@ -283,6 +323,7 @@ namespace Gatewright.Game
         readonly OnboardingProgress progress;
         int current = -1;
         double wait;
+        double shown;
         bool farmTapped;
 
         public OnboardingMachine(OnboardingProgress progress)
@@ -298,6 +339,9 @@ namespace Gatewright.Game
         {
             get { return current < 0 ? (OnboardingStep?)null : (OnboardingStep)current; }
         }
+
+        /// <summary>Sekunden, die der aktive Hinweis bisher sichtbar war (nicht blockiert).</summary>
+        public double ShownSeconds { get { return current < 0 ? 0.0 : shown; } }
 
         /// <summary>Tipp auf ein Gebäude in der Dorfszene (VillageEvents.OnBuildingTapped).</summary>
         public void NotifyBuildingTapped(int building)
@@ -348,6 +392,8 @@ namespace Gatewright.Game
                 return false;
             }
             int before = progress.DoneMask;
+            // Sichtbare Zeit des aktiven Hinweises zählt nur, solange kein anderes Fenster oben liegt.
+            if (current >= 0 && !ui.Blocked && dt > 0.0 && !double.IsNaN(dt) && !double.IsInfinity(dt)) shown += dt;
 
             // Erledigtes still abhaken, auch wenn der Hinweis noch nicht kam (z. B. Mauer Tab schon besucht).
             for (int i = 0; i < OnboardingConfig.StepCount; i++)
@@ -357,15 +403,25 @@ namespace Gatewright.Game
             }
 
             // Aktiver Hinweis ab Schritt 3 verschwindet, sobald seine Bedingung nicht mehr gilt (Gelegenheit vorbei).
+            // Erledigt ist er nur, wenn er lange genug zu sehen war. Sonst bleibt er offen und kommt später wieder.
             if (current >= (int)OnboardingStep.NewBusiness && !OnboardingRules.Trigger((OnboardingStep)current, g, ui))
             {
-                Complete((OnboardingStep)current);
+                if (shown >= OnboardingConfig.MinVisibleSeconds) Complete((OnboardingStep)current);
+                else
+                {
+                    current = -1;
+                    wait = OnboardingConfig.GapSeconds;
+                }
             }
 
             if (current < 0 && !progress.Finished && !ui.Blocked)
             {
                 if (wait > 0.0) wait = Math.Max(0.0, wait - Math.Max(0.0, dt));
-                if (wait <= 0.0) current = PickNext(g, ui);
+                if (wait <= 0.0)
+                {
+                    current = PickNext(g, ui);
+                    shown = 0.0;
+                }
             }
             return progress.DoneMask != before;
         }

@@ -22,6 +22,8 @@ namespace Gatewright.Game
         readonly UiLifecycleUi lifecycle;
         OnboardingMachine machine;
         string path;
+        /// <summary>false, wenn onboarding.txt existiert, aber nicht lesbar war: dann diese Sitzung nie schreiben.</summary>
+        bool persist = true;
 
         GameObject canvasGo;
         RectTransform root, highlight, arrow, bubbleEdge, bubble;
@@ -147,23 +149,31 @@ namespace Gatewright.Game
             if (machine != null || g == null) return;
             path = Path.Combine(Application.persistentDataPath, FileName);
             string saved = null;
+            OnboardingFileRead read = OnboardingFileRead.Missing;
             try
             {
-                if (File.Exists(path)) saved = File.ReadAllText(path);
+                if (File.Exists(path))
+                {
+                    saved = File.ReadAllText(path);
+                    read = OnboardingFileRead.Ok;
+                }
             }
             catch (Exception ex)
             {
-                Debug.LogWarning("Onboarding laden fehlgeschlagen: " + ex.Message);
+                // Datei da, aber nicht lesbar: nicht überschreiben (OnboardingProgress.Load).
+                read = OnboardingFileRead.Failed;
+                Debug.LogWarning("Onboarding laden fehlgeschlagen, Datei bleibt unverändert: " + ex.Message);
             }
-            OnboardingProgress p = OnboardingProgress.Load(saved, g);
+            bool writeBack;
+            OnboardingProgress p = OnboardingProgress.Load(read, saved, g, out writeBack, out persist);
             machine = new OnboardingMachine(p);
             // Alte Spielstände ohne Datei: Ergebnis gleich festhalten, damit es nicht später neu entschieden wird.
-            if (saved == null) SaveProgress();
+            if (writeBack) SaveProgress();
         }
 
         void SaveProgress()
         {
-            if (machine == null || string.IsNullOrEmpty(path)) return;
+            if (machine == null || !persist || string.IsNullOrEmpty(path)) return;
             try
             {
                 File.WriteAllText(path, machine.Progress.Serialize());
